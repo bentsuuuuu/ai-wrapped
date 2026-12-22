@@ -85,3 +85,42 @@ exports[`the Classic card does not change: chatgpt-partial 1`] = `
   <text x="1112" y="560" text-anchor="end" font-family="AW Wide 700" font-size="14" letter-spacing="1.4" fill="rgba(246,244,251,0.6)">AI-WRAPPED.COM</text>
 </svg>"
 `;
+
+exports[`the Classic card does not change: letter badges 1`] = `
+"<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="a" cx="18%" cy="22%" r="55%"><stop offset="0" stop-color="#c4b5fd"/><stop offset="1" stop-color="#c4b5fd" stop-opacity="0"/></radialGradient>
+    <radialGradient id="b" cx="85%" cy="18%" r="50%"><stop offset="0" stop-color="#5ee38f"/><stop offset="1" stop-color="#5ee38f" stop-opacity="0"/></radialGradient>
+    <radialGradient id="c" cx="62%" cy="92%" r="55%"><stop offset="0" stop-color="#4b86ff"/><stop offset="1" stop-color="#4b86ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="d" cx="8%" cy="95%" r="45%"><stop offset="0" stop-color="#c4b5fd"/><stop offset="1" stop-color="#c4b5fd" stop-opacity="0"/></radialGradient>
+    <linearGradient id="t" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c4b5fd"/><stop offset="0.5" stop-color="#4b86ff"/><stop offset="1" stop-color="#5ee38f"/></linearGradient>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset="0.5" stop-color="#5ee38f"/><stop offset="1" stop-color="#4b86ff"/></linearGradient>
+    <filter id="glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <rect width="1200" height="630" fill="#0d0b10"/>
+  <rect width="1200" height="630" fill="url(#a)" opacity="0.9"/>
+  <rect width="1200" height="630" fill="url(#b)" opacity="0.85"/>
+  <rect width="1200" height="630" fill="url(#c)" opacity="0.7"/>
+  <rect width="1200" height="630" fill="url(#d)" opacity="0.6"/>
+  <rect x="40" y="40" width="1120" height="550" rx="32" fill="none" stroke="url(#frame)" stroke-width="6" filter="url(#glow)" opacity="0.9"/>
+  <rect x="40" y="40" width="1120" height="550" rx="32" fill="rgba(12,11,16,0.88)" stroke="url(#frame)" stroke-width="3"/>
+  <rect x="88" y="64" width="119.60000000000001" height="30" rx="15" fill="#c4b5fd" fill-opacity="0.16" stroke="#c4b5fd" stroke-opacity="0.75"/>
+  <text x="102" y="84" font-family="AW Wide 700" font-size="13" letter-spacing="1.6" fill="#c4b5fd">BUILDER</text>
+  <text x="1112" y="84" text-anchor="end" font-family="AW Wide 700" font-size="13" letter-spacing="1.4" fill="#4b86ff">UNCOMMON</text>
+  <path d="M900.4 71.0 L902.5 76.1 L908.0 76.5 L903.8 80.1 L905.1 85.5 L900.4 82.6 L895.7 85.5 L897.0 80.1 L892.8 76.5 L898.3 76.1Z" fill="#4b86ff" fill-opacity="1"/><path d="M921.4 71.0 L923.5 76.1 L929.0 76.5 L924.8 80.1 L926.1 85.5 L921.4 82.6 L916.7 85.5 L918.0 80.1 L913.8 76.5 L919.3 76.1Z" fill="#4b86ff" fill-opacity="1"/><path d="M942.4 71.0 L944.5 76.1 L950.0 76.5 L945.8 80.1 L947.1 85.5 L942.4 82.6 L937.7 85.5 L939.0 80.1 L934.8 76.5 L940.3 76.1Z" fill="#4b86ff" fill-opacity="0.22"/><path d="M963.4 71.0 L965.5 76.1 L971.0 76.5 L966.8 80.1 L968.1 85.5 L963.4 82.6 L958.7 85.5 L960.0 80.1 L955.8 76.5 L961.3 76.1Z" fill="#4b86ff" fill-opacity="0.22"/><path d="M984.4 71.0 L986.5 76.1 L992.0 76.5 L987.8 80.1 L989.1 85.5 L984.4 82.6 L979.7 85.5 L981.0 80.1 L976.8 76.5 L982.3 76.1Z" fill="#4b86ff" fill-opacity="0.22"/>
+  <text x="88" y="160" font-family="AW Wide 800" font-size="76" fill="#ffffff">2025</text>
+  <text x="612.32" y="160" font-family="AW Wide 800" font-size="76" fill="url(#t)">Wrapped</text>
+  <text x="88" y="198" font-family="AW Wide 600" font-size="16" letter-spacing="1.2" fill="rgba(246,244,251,0.55)">JAN 1, 2025 – DEC 31, 2025</text>
+  
+  <text x="88" y="276" font-family="AW Wide 600" font-size="13" letter-spacing="1.2" fill="rgba(246,244,251,0.5)">SESSIONS</text><text x="88" y="328" font-family="AW Wide 800" font-size="44" fill="#ffffff">120</text>
+  <text x="344" y="276" font-family="AW Wide 600" font-size="13" letter-spacing="1.2" fill="rgba(246,244,251,0.5)">TOKENS</text><text x="344" y="328" font-family="AW Wide 800" font-size="44" fill="#ffffff">5.0M</text>
+  <rect x="88" y="364" width="1024" height="1" fill="rgba(255,255,255,0.14)"/>
+  <text x="88" y="408" font-family="AW Wide 600" font-size="13" letter-spacing="1.2" fill="rgba(246,244,251,0.5)">WHERE YOU USED AI</text>
+  <text x="88" y="448" font-family="AW Text 500" font-size="18" fill="#b6a8ff">1</text>
+  <g transform="translate(116 427)"><circle cx="12" cy="12" r="11" fill="none" stroke="rgba(246,244,251,0.7)" stroke-width="1.5"/><text x="12" y="16.8" text-anchor="middle" font-family="AW Wide 800" font-size="12.0" fill="rgba(246,244,251,0.85)">Z</text></g>
+  <text x="152" y="448" font-family="AW Wide 800" font-size="24" fill="#ffffff">Zebra CLI</text>
+  <text x="528" y="448" text-anchor="end" font-family="AW Text 600" font-size="18" fill="rgba(246,244,251,0.7)"></text>
+  <text x="628" y="408" font-family="AW Wide 600" font-size="13" letter-spacing="1.2" fill="rgba(246,244,251,0.5)">TOP MODEL</text><g transform="translate(628 427)"><circle cx="12" cy="12" r="11" fill="none" stroke="rgba(246,244,251,0.7)" stroke-width="1.5"/><text x="12" y="16.8" text-anchor="middle" font-family="AW Wide 800" font-size="12.0" fill="rgba(246,244,251,0.85)">Q</text></g><text x="664" y="448" font-family="AW Wide 800" font-size="24" fill="#ffffff">Quokka 1</text>
+  <text x="1112" y="560" text-anchor="end" font-family="AW Wide 700" font-size="14" letter-spacing="1.4" fill="rgba(246,244,251,0.6)">AI-WRAPPED.COM</text>
+</svg>"
+`;

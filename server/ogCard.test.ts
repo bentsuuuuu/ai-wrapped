@@ -11,3 +11,18 @@ for (const example of ["full", "chatgpt-partial"]) {
     expect(cardSvg(convertInput(input, NOW).payload!, 500)).toMatchSnapshot();
   });
 }
+
+// The examples only name brands with a logo; an unknown one gets a letter badge.
+test("the Classic card does not change: letter badges", () => {
+  const input = {
+    aiw: 1,
+    period: { year: 2025 },
+    usage: { sessions: 120, tokens: 5_000_000 },
+    apps: [{ name: "Zebra CLI", kind: "agent", sessions: 120, tokens: 5_000_000 }],
+    models: [{ name: "Quokka 1", tokens: 5_000_000 }],
+  };
+  const svg = cardSvg(convertInput(input, NOW).payload!, 500);
+  expect(svg).toContain(">Z</text>");
+  expect(svg).toContain(">Q</text>");
+  expect(svg).toMatchSnapshot();
+});
