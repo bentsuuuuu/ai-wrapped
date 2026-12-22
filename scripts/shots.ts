@@ -5,11 +5,12 @@
 //   bun scripts/shots.ts --noise .shots/a .shots/b ...   classify each capture from runs of the same code
 //   bun scripts/shots.ts --compare .shots/a .shots/b     exit 1 if b differs from a by more than that noise
 
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { encodeShareData, SCENE_BACKGROUNDS } from "../src/shared/shareData";
+import { CLASSIC } from "../src/shared/themes";
 import { compressedImportLink, convertInput } from "../src/shared/wrappedInput";
 import { storyDefs } from "../src/wrapped/WrappedStories";
 
@@ -23,6 +24,8 @@ const WORKERS = 4;
 const MAX_LOADS = 6;
 /** Differences above this are visible, so they are never accepted as noise. */
 const MAX_CHANNEL = 4;
+/** Real noise is a few pixels. More means the captures came from different code. */
+const MAX_PIXELS = 50;
 
 interface Diff {
   pixels: number;
@@ -45,7 +48,7 @@ const cleanup = () =>
       }
     }
   })());
-for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]] as const) {
+for (const [signal, code] of [["SIGHUP", 129], ["SIGINT", 130], ["SIGTERM", 143]] as const) {
   process.on(signal, () => void cleanup().finally(() => process.exit(code)));
 }
 
@@ -66,6 +69,9 @@ const localChromium = (): string | undefined => {
     cpSync(source, partial, { recursive: true, verbatimSymlinks: true });
     renameSync(partial, copy);
   }
+  // The name is predictable, and in a shared temp folder another user could have put a program there.
+  const uid = process.getuid?.();
+  if (uid !== undefined && lstatSync(copy).uid !== uid) throw new Error(`${copy} belongs to another user, so its browser is not run: remove it or set TMPDIR to a private folder`);
   const [binary] = new Bun.Glob("*/{chrome-headless-shell,headless_shell}{,.exe}").scanSync(copy);
   return binary && join(copy, binary);
 };
@@ -74,6 +80,7 @@ const launch = async (): Promise<Browser> => {
   const browser = await chromium.launch({
     executablePath: localChromium(),
     args: [...(process.platform === "darwin" ? ["--use-angle=metal"] : []), "--enable-gpu", "--ignore-gpu-blocklist", "--disable-gpu-vsync", "--disable-frame-rate-limit"],
+    handleSIGHUP: false,
     handleSIGINT: false,
     handleSIGTERM: false,
   });
@@ -83,16 +90,17 @@ const launch = async (): Promise<Browser> => {
 
 /* ---- capture ---- */
 
-const lazyChunks = readdirSync(join(root, "src/wrapped/rb"))
-  .filter((file) => file.endsWith(".tsx"))
-  .concat("BotAvatar.tsx")
-  .flatMap((file) => [...new Bun.Glob(`assets/${basename(file, ".tsx")}-*.js`).scanSync(join(root, "dist-site"))])
-  .map((file) => `/${file}`);
+const listLazyChunks = (): string[] =>
+  readdirSync(join(root, "src/wrapped/rb"))
+    .filter((file) => file.endsWith(".tsx"))
+    .concat("BotAvatar.tsx")
+    .flatMap((file) => [...new Bun.Glob(`assets/${basename(file, ".tsx")}-*.js`).scanSync(join(root, "dist-site"))])
+    .map((file) => `/${file}`);
 
 const startServer = async (): Promise<string> => {
   const site = join(root, "dist-site/index.html");
   const built = existsSync(site) ? statSync(site).mtimeMs : 0;
-  for (const file of new Bun.Glob("src/**/*").scanSync(root)) {
+  for (const file of [...new Bun.Glob("src/**/*").scanSync(root), "vite.site.config.ts", "package.json", "bun.lock"]) {
     if (!file.includes(".test.") && statSync(join(root, file)).mtimeMs > built) throw new Error(`dist-site is older than ${file}: run bun run build:web`);
   }
 
@@ -164,7 +172,7 @@ interface ShotPage {
   click: (selector: string, index?: number) => Promise<void>;
 }
 
-const openPage = async (browser: Browser, viewport: { width: number; height: number }): Promise<ShotPage> => {
+const openPage = async (browser: Browser, viewport: { width: number; height: number }, lazyChunks: string[]): Promise<ShotPage> => {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: "dark", reducedMotion: "no-preference", locale: "en-US", timezoneId: "UTC" });
   const page = await context.newPage();
   page.setDefaultTimeout(20_000);
@@ -254,7 +262,7 @@ const planShots = async (origin: string): Promise<Shot[]> => {
   const input = await Bun.file(join(root, "src/site/public/examples/full.json")).json();
   const { payload } = convertInput(input, new Date(T0));
   if (!payload) throw new Error("examples/full.json does not convert");
-  const stories = storyDefs(payload);
+  const stories = storyDefs(payload, CLASSIC);
   const link = await compressedImportLink(input, origin);
 
   const response = await fetch(`${origin}/api/share`, {
@@ -347,6 +355,7 @@ const capture = async (outDir: string) => {
   if (relative(shotsDir, outDir).startsWith("..") || outDir === shotsDir) throw new Error("the output folder must be inside .shots/");
   const started = Date.now();
   const origin = await startServer();
+  const lazyChunks = listLazyChunks();
   const browser = await launch();
 
   const probe = await browser.newPage();
@@ -369,7 +378,7 @@ const capture = async (outDir: string) => {
 
   /** One fresh load of a page: file name to PNG. */
   const load = async (shot: (typeof queue)[number]): Promise<Map<string, Buffer>> => {
-    const opened = await openPage(browser, shot.viewport);
+    const opened = await openPage(browser, shot.viewport, lazyChunks);
     try {
       await shot.prepare(opened);
       const empty = await opened.page.evaluate(() => [...document.querySelectorAll(".w-scene > .absolute")].filter((scene) => scene.childElementCount === 0).length);
@@ -486,7 +495,7 @@ const measureNoise = async (dirs: string[]) => {
         worst.channel = Math.max(worst.channel, diff.channel);
       }
     }
-    noise[name] = { class: identical ? "exact" : worst.channel <= MAX_CHANNEL ? "noisy" : "unstable", ...worst };
+    noise[name] = { class: identical ? "exact" : worst.channel <= MAX_CHANNEL && worst.pixels <= MAX_PIXELS ? "noisy" : "unstable", ...worst };
     if (!identical) console.log(`${noise[name].class} ${name}: ${worst.pixels} px, channel ${worst.channel}`);
   }
   await Bun.write(noiseFile, `${JSON.stringify(noise, null, 2)}\n`);
@@ -505,7 +514,7 @@ const compare = async (a: string, b: string) => {
     const diff = await diffShots(page, name, a, b);
     if (!diff) continue;
     // A capture that was never measured, or is unstable, gets no allowance.
-    const allowed = noise[name]?.class === "noisy" ? noise[name] : { pixels: 0, channel: 0 };
+    const allowed = noise[name]?.class === "noisy" ? { ...noise[name], pixels: Math.min(noise[name].pixels, MAX_PIXELS) } : { pixels: 0, channel: 0 };
     const ok = noise[name]?.class === "noisy" && diff.pixels <= allowed.pixels && diff.channel <= Math.min(allowed.channel, MAX_CHANNEL);
     if (!ok) failures += 1;
     console.log(`${ok ? "~" : "✗"} ${name}: ${diff.pixels} px, channel ${diff.channel} (allowed ${allowed.pixels} px, channel ${allowed.channel})`);
