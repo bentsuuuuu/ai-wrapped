@@ -2,7 +2,7 @@
 // Shader still in the background, wide display type on a dark card.
 
 import type { SharePayload } from "@shared/shareData";
-import { THEMES } from "./palettes";
+import { STORY_PALETTES } from "./palettes";
 import { renderShaderStill, seedFromString } from "./shader";
 import { SOURCE_LABELS } from "./lib/constants";
 import { formatNumber, formatTokens } from "./lib/formatters";
@@ -78,9 +78,9 @@ export const renderSummaryCanvas = async (data: SharePayload): Promise<HTMLCanva
   if (!ctx) throw new Error("Canvas is not available");
   ctx.scale(scale, scale);
 
-  const theme = THEMES.prism;
+  const storyPalette = STORY_PALETTES.prism;
   const seed = seedFromString(`${data.dateFrom}:${data.dateTo}:${Math.round(data.totalTokens)}`);
-  const field = renderShaderStill(IMAGE_WIDTH, IMAGE_HEIGHT, theme.palette, seed, 18);
+  const field = renderShaderStill(IMAGE_WIDTH, IMAGE_HEIGHT, storyPalette.palette, seed, 18);
   if (field) {
     ctx.drawImage(field, 0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
   } else {

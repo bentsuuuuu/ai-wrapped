@@ -3,7 +3,7 @@ import type { SharePayload } from "@shared/shareData";
 import WrappedStories, { scenePalette, storyDefs, type RepoControls } from "./WrappedStories";
 import { LogoMark } from "./primitives";
 import { CrystalBall, SceneBackdrop, type SceneCenter } from "./scenes";
-import { THEMES } from "./palettes";
+import { STORY_PALETTES } from "./palettes";
 import { requestSound, SoundButton } from "./music/SoundButton";
 import { resolveLocale, setLocale, t } from "./i18n";
 import { calmMotion, setCalmMotion, systemPrefersReducedMotion } from "./motion";
@@ -488,7 +488,7 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
   };
 
   const current = defs[Math.min(active, defs.length - 1)];
-  const theme = THEMES[current?.theme ?? "prism"];
+  const palette = current?.palette ?? STORY_PALETTES.prism;
   const [cursor] = useState(() => !instant && hasFinePointer());
 
   return (
@@ -505,7 +505,7 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
           >
             {(deck ? Math.abs(i - active) <= 1 : i === active) ? (
               <>
-                <SceneBackdrop id={def.background} palette={scenePalette(def.theme)} center={anchors[i]} />
+                <SceneBackdrop id={def.background} palette={scenePalette(def.palette)} center={anchors[i]} />
                 {def.id === "outro" && def.background === "halo" ? (
                   <div className="w-scene-ball">
                     <CrystalBall color="#5ba1f2" />
@@ -519,8 +519,8 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
       {cursor ? (
         <Suspense fallback={null}>
           <GlowCursor
-            color={theme.accent}
-            secondaryColor={theme.hex[2]}
+            color={palette.accent}
+            secondaryColor={palette.hex[2]}
             quality="medium"
             clickBurst
             style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 25 }}

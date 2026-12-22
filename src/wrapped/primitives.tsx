@@ -7,7 +7,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { THEMES, type ThemeId } from "./palettes";
+import type { StoryPalette } from "./palettes";
 import { calmMotion } from "./motion";
 
 /* ---------------- story visibility ---------------- */
@@ -19,7 +19,7 @@ export const useStorySeen = () => useContext(StorySeenContext);
 
 interface StoryProps {
   id: string;
-  theme: ThemeId;
+  palette: StoryPalette;
   index: number;
   onActive?: (index: number) => void;
   children: ReactNode;
@@ -32,20 +32,18 @@ interface StoryProps {
 }
 
 /** CSS variables a story exposes to its content (accent + palette for letter fills). */
-export const themeVars = (theme: ThemeId): CSSProperties => {
-  const t = THEMES[theme];
-  return {
-    "--w-accent": t.accent,
-    "--w-soft": t.soft,
-    "--w-print-bg": t.fallback,
-    "--w-c0": t.hex[0],
-    "--w-c1": t.hex[1],
-    "--w-c2": t.hex[2],
-    "--w-c3": t.hex[3],
-  } as CSSProperties;
-};
+export const paletteVars = (palette: StoryPalette): CSSProperties =>
+  ({
+    "--w-accent": palette.accent,
+    "--w-soft": palette.soft,
+    "--w-print-bg": palette.fallback,
+    "--w-c0": palette.hex[0],
+    "--w-c1": palette.hex[1],
+    "--w-c2": palette.hex[2],
+    "--w-c3": palette.hex[3],
+  }) as CSSProperties;
 
-export const Story = ({ id, theme, index, onActive, children, className, instant, seen: seenProp, layerRef }: StoryProps) => {
+export const Story = ({ id, palette, index, onActive, children, className, instant, seen: seenProp, layerRef }: StoryProps) => {
   const ref = useRef<HTMLElement | null>(null);
   const [seenSelf, setSeen] = useState(Boolean(instant));
   const controlled = seenProp !== undefined;
@@ -83,7 +81,7 @@ export const Story = ({ id, theme, index, onActive, children, className, instant
       data-story-index={index}
       data-seen={seen ? "true" : "false"}
       className={`w-story ${className ?? ""}`}
-      style={themeVars(theme)}
+      style={paletteVars(palette)}
     >
       <StorySeenContext.Provider value={seen}>
         <div className="w-story-inner">{children}</div>

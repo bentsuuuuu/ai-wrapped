@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { SceneBackground } from "@shared/shareData";
 import { runSceneShader, type SceneShaderId } from "./sceneShader";
-import { THEMES } from "./palettes";
+import { STORY_PALETTES } from "./palettes";
 
-/** Colours a background is drawn with: four theme colours + accent. */
+/** Colours a background is drawn with: four Story Palette colours + accent. */
 export interface ScenePalette {
   colors: [string, string, string, string];
   accent: string;
@@ -138,7 +138,7 @@ export const CrystalBall = ({ color }: { color: string }) => (
 
 /** Background for loading and error screens. */
 export const IdleBackdrop = () => {
-  const t = THEMES.prism;
+  const t = STORY_PALETTES.prism;
   return (
     <div className="w-scenes" aria-hidden="true">
       <div className="w-scene" style={{ opacity: 1 }}>

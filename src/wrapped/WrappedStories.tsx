@@ -5,7 +5,7 @@ import { cardStyle } from "@shared/cardStyle";
 import { codingStatus } from "@shared/buildPayload";
 import { Bars, FloatTip, StackedArea, type AreaPoint, type AreaSeries } from "./charts";
 import { CountUp, SplitText, Story, stagger, useStorySeen } from "./primitives";
-import { THEMES, type ThemeId } from "./palettes";
+import { STORY_PALETTES, type StoryPalette, type StoryPaletteId } from "./palettes";
 import { BRAND_COLORS, BrandLogo, brandForAgent, brandForModel } from "./brandIcons";
 import { FancyNumber } from "./numbers";
 import type { ScenePalette } from "./scenes";
@@ -19,7 +19,7 @@ export type CostAgentFilter = "all" | SessionSource;
 
 export interface StoryDef {
   id: string;
-  theme: ThemeId;
+  palette: StoryPalette;
   label: string;
   background: SceneBackground;
   numbers: NumberStyle;
@@ -28,10 +28,7 @@ export interface StoryDef {
 }
 
 /** Colours a story's background is drawn with. */
-export const scenePalette = (theme: ThemeId): ScenePalette => {
-  const t = THEMES[theme];
-  return { colors: [t.hex[0], t.hex[1], t.hex[2], t.hex[3]], accent: t.accent };
-};
+export const scenePalette = ({ hex, accent }: StoryPalette): ScenePalette => ({ colors: [hex[0], hex[1], hex[2], hex[3]], accent });
 
 interface WrappedStoriesProps {
   data: SharePayload;
@@ -93,36 +90,36 @@ const dateRange = (from: string, to: string, format: (value: string) => string =
 const MODEL_COLORS = ["#ff6b5e", "#9d8bff", "#39c6c9", "#c6e84b", "#ffb347", "#ff7ac8", "#7fe3df", "#d9d4ff"];
 
 /** Which stories appear, in order. Exported so the app can draw progress bars. */
-type BaseDef = Omit<StoryDef, "spec">;
+type BaseDef = Omit<StoryDef, "spec" | "palette"> & { palette: StoryPaletteId };
 
 const BASE_DEFS: Record<string, BaseDef> = {
-  intro: { id: "intro", theme: "prism", label: "Intro", background: "strands", numbers: "count" },
-  time: { id: "time", theme: "lagoon", label: "Time", background: "heatwave", numbers: "split-flap" },
-  prompts: { id: "prompts", theme: "ember", label: "Prompts", background: "letter-glitch", numbers: "echo" },
-  models: { id: "models", theme: "violet", label: "Models", background: "light-tunnel", numbers: "count" },
-  agents: { id: "agents", theme: "coral", label: "Agents", background: "side-rays", numbers: "count" },
-  cloud: { id: "cloud", theme: "ice", label: "Beyond", background: "strands", numbers: "count" },
-  activity: { id: "activity", theme: "teal", label: "Activity", background: "sliced-waves", numbers: "echo" },
-  cost: { id: "cost", theme: "lime", label: "Spend", background: "lanes", numbers: "echo" },
-  repos: { id: "repos", theme: "ember", label: "Repos", background: "blueprint", numbers: "count" },
-  hours: { id: "hours", theme: "night", label: "Hours", background: "line-spiral", numbers: "count" },
-  topics: { id: "topics", theme: "violet", label: "Topics", background: "aurora", numbers: "count" },
-  highlights: { id: "highlights", theme: "lime", label: "Highlights", background: "threads", numbers: "count" },
-  archetype: { id: "archetype", theme: "night", label: "Archetype", background: "galaxy", numbers: "count" },
-  portrait: { id: "portrait", theme: "violet", label: "Portrait", background: "iridescence", numbers: "count" },
-  outro: { id: "outro", theme: "spectrum", label: "Summary", background: "halo", numbers: "count" },
+  intro: { id: "intro", palette: "prism", label: "Intro", background: "strands", numbers: "count" },
+  time: { id: "time", palette: "lagoon", label: "Time", background: "heatwave", numbers: "split-flap" },
+  prompts: { id: "prompts", palette: "ember", label: "Prompts", background: "letter-glitch", numbers: "echo" },
+  models: { id: "models", palette: "violet", label: "Models", background: "light-tunnel", numbers: "count" },
+  agents: { id: "agents", palette: "coral", label: "Agents", background: "side-rays", numbers: "count" },
+  cloud: { id: "cloud", palette: "ice", label: "Beyond", background: "strands", numbers: "count" },
+  activity: { id: "activity", palette: "teal", label: "Activity", background: "sliced-waves", numbers: "echo" },
+  cost: { id: "cost", palette: "lime", label: "Spend", background: "lanes", numbers: "echo" },
+  repos: { id: "repos", palette: "ember", label: "Repos", background: "blueprint", numbers: "count" },
+  hours: { id: "hours", palette: "night", label: "Hours", background: "line-spiral", numbers: "count" },
+  topics: { id: "topics", palette: "violet", label: "Topics", background: "aurora", numbers: "count" },
+  highlights: { id: "highlights", palette: "lime", label: "Highlights", background: "threads", numbers: "count" },
+  archetype: { id: "archetype", palette: "night", label: "Archetype", background: "galaxy", numbers: "count" },
+  portrait: { id: "portrait", palette: "violet", label: "Portrait", background: "iridescence", numbers: "count" },
+  outro: { id: "outro", palette: "spectrum", label: "Summary", background: "halo", numbers: "count" },
 };
 
 /** Each portrait mood gets its own background and colours. */
-const MOOD_LOOKS: Record<PortraitMood, { theme: ThemeId; background: SceneBackground }> = {
-  calm: { theme: "ice", background: "aurora" },
-  focused: { theme: "lagoon", background: "threads" },
-  curious: { theme: "night", background: "galaxy" },
-  playful: { theme: "coral", background: "iridescence" },
-  intense: { theme: "ember", background: "plasma" },
-  chaotic: { theme: "lime", background: "faulty-terminal" },
-  warm: { theme: "coral", background: "heatwave" },
-  bold: { theme: "violet", background: "prism" },
+const MOOD_SCENES: Record<PortraitMood, { palette: StoryPaletteId; background: SceneBackground }> = {
+  calm: { palette: "ice", background: "aurora" },
+  focused: { palette: "lagoon", background: "threads" },
+  curious: { palette: "night", background: "galaxy" },
+  playful: { palette: "coral", background: "iridescence" },
+  intense: { palette: "ember", background: "plasma" },
+  chaotic: { palette: "lime", background: "faulty-terminal" },
+  warm: { palette: "coral", background: "heatwave" },
+  bold: { palette: "violet", background: "prism" },
 };
 
 export const storyDefs = (data: SharePayload, only?: string[]): StoryDef[] => {
@@ -149,9 +146,10 @@ export const storyDefs = (data: SharePayload, only?: string[]): StoryDef[] => {
   const defs = ids.map((id): StoryDef => {
     const spec = data.notes?.stories[id as keyof NonNullable<SharePayload["notes"]>["stories"]] ?? {};
     // The portrait takes its look from its mood (the agent can still pick a background).
-    const base = id === "portrait" && mood ? { ...BASE_DEFS.portrait, ...MOOD_LOOKS[mood] } : BASE_DEFS[id];
+    const base = id === "portrait" && mood ? { ...BASE_DEFS.portrait, ...MOOD_SCENES[mood] } : BASE_DEFS[id];
     return {
       ...base,
+      palette: STORY_PALETTES[base.palette],
       label: storyLabel(id),
       background: spec.background ?? base.background,
       numbers: spec.numbers ?? base.numbers,
@@ -178,8 +176,8 @@ interface BodyProps {
 
 /** Echo/trail colours for a story's numbers. */
 const numberColors = (def: StoryDef): [string, string] => {
-  const t = THEMES[def.theme];
-  return [t.accent, t.hex[2]];
+  const { accent, hex } = def.palette;
+  return [accent, hex[2]];
 };
 
 const StatPanel = ({
@@ -1175,7 +1173,7 @@ const RepoName = ({ name, accent, big }: { name: string; accent: string; big?: b
 const ReposStory = ({ data, def, repos }: BodyProps) => {
   const total = data.topRepos.reduce((sum, repo) => sum + repo.sessions, 0);
   const [first, ...rest] = data.topRepos;
-  const accent = THEMES[def.theme].accent;
+  const accent = def.palette.accent;
   const hidden = data.reposMasked === true;
   return (
     <>
@@ -1674,7 +1672,7 @@ const WrappedStories = ({ data, only, onActive, outro, instant, seen, layerRef, 
           <Story
             key={def.id}
             id={def.id}
-            theme={def.theme}
+            palette={def.palette}
             index={index}
             onActive={handleActive}
             instant={instant}
