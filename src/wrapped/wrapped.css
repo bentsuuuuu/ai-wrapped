@@ -1939,7 +1939,7 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   isolation: isolate;
   overflow: hidden;
   padding: 1.6rem 2rem 2rem;
-  border-radius: 28px;
+  border-radius: var(--w-radius);
   border: 2px solid transparent;
   background:
     linear-gradient(160deg, rgba(var(--w-card-from-rgb), 0.94), rgba(var(--w-card-to-rgb), 0.97)) padding-box,

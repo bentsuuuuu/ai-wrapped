@@ -64,7 +64,7 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
   const locale = resolveLocale(data.notes?.lang);
   setLocale(locale);
   const look = CLASSIC;
-  const defs = useMemo(() => storyDefs(data, only, look), [data, only, look, locale]);
+  const defs = useMemo(() => storyDefs(data, look, only), [data, only, look, locale]);
   // Start screen: one tap turns the sound on (phones need it) and starts the stories.
   const [gate, setGate] = useState(() => !instant);
   const gateRef = useRef(gate);

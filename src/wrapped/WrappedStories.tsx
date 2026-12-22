@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { SESSION_SOURCES, type SessionSource } from "@shared/schema";
 import { knows, rankCloud, type NumberStyle, type PortraitMood, type SceneBackground, type SharePayload, type StoryNoteSpec } from "@shared/shareData";
 import { cardStyle } from "@shared/cardStyle";
-import { CLASSIC, type Look } from "@shared/themes";
+import type { Look } from "@shared/themes";
 import { codingStatus } from "@shared/buildPayload";
 import { Bars, FloatTip, StackedArea, type AreaPoint, type AreaSeries } from "./charts";
 import { CountUp, SplitText, Story, stagger, useStorySeen } from "./primitives";
@@ -125,7 +125,7 @@ const MOOD_SCENES: Record<PortraitMood, { palette: StoryPaletteId; background: S
   bold: { palette: "violet", background: "prism" },
 };
 
-export const storyDefs = (data: SharePayload, only?: string[], look: Look = CLASSIC): StoryDef[] => {
+export const storyDefs = (data: SharePayload, look: Look, only?: string[]): StoryDef[] => {
   // A story appears only when it has something to show (logs or an
   // assistant's partial recap alike); the intro and the summary always do.
   const recap = data.recap;
@@ -1149,7 +1149,7 @@ const TechText = lazy(() => import("./rb/TechText"));
 const BotAvatar = lazy(() => import("./BotAvatar"));
 
 /** A repository name drawn as technical lettering (codes when names are hidden). */
-const RepoName = ({ name, color, accent, big }: { name: string; color: string; accent: string; big?: boolean }) => {
+const RepoName = ({ name, font, color, accent, big }: { name: string; font: string; color: string; accent: string; big?: boolean }) => {
   const seen = useStorySeen();
   const fallback = <span className={big ? "w-repo-plain w-repo-plain-big" : "w-repo-plain"}>{name}</span>;
   if (!seen) return fallback;
@@ -1157,7 +1157,7 @@ const RepoName = ({ name, color, accent, big }: { name: string; color: string; a
     <Suspense fallback={fallback}>
       <TechText
         text={name}
-        fontFamily="Archivo Wrapped, system-ui, sans-serif"
+        fontFamily={font}
         fontWeight={big ? 800 : 700}
         color={color}
         accentColor={accent}
@@ -1178,8 +1178,9 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
   const total = data.topRepos.reduce((sum, repo) => sum + repo.sessions, 0);
   const [first, ...rest] = data.topRepos;
   const accent = def.palette.accent;
-  // Lettering on a canvas, which cannot read var(--w-strong).
+  // Lettering on a canvas, which cannot read var(--w-strong) or the page's font.
   const color = def.look.card.strong;
+  const font = `${def.look.fontDisplay}, system-ui, sans-serif`;
   const hidden = data.reposMasked === true;
   return (
     <>
@@ -1203,7 +1204,7 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
         <article className="w-panel w-reveal-scale w-repo-top" style={stagger(2)}>
           <p className="w-label">{t("repos.first")}</p>
           <div className="w-repo-canvas w-repo-canvas-big">
-            <RepoName key={first.repo} name={first.repo} color={color} accent={accent} big />
+            <RepoName key={first.repo} name={first.repo} font={font} color={color} accent={accent} big />
           </div>
           <p className="w-stat-note w-num">
             {tp("n.sessions", first.sessions)} · {t("n.tokens", { n: formatTokens(first.tokens) })} · {formatDuration(first.durationMs)} ·{" "}
@@ -1216,7 +1217,7 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
           <li key={repo.repo} className="w-panel w-panel-tight w-reveal" style={stagger(4 + i)}>
             <span className="w-num w-muted">{i + 2}</span>
             <div className="w-repo-canvas">
-              <RepoName key={repo.repo} name={repo.repo} color={color} accent={accent} />
+              <RepoName key={repo.repo} name={repo.repo} font={font} color={color} accent={accent} />
             </div>
             <span className="w-num w-muted text-sm whitespace-nowrap">
               {tp("n.sessions", repo.sessions)} · {total > 0 ? ((repo.sessions / total) * 100).toFixed(0) : 0}%
@@ -1668,7 +1669,7 @@ const StoryNote = ({ author, text }: { author: string; text: string }) => (
 );
 
 const WrappedStories = ({ data, look, only, onActive, outro, instant, seen, layerRef, repos }: WrappedStoriesProps) => {
-  const defs = useMemo(() => storyDefs(data, only, look), [data, only, look]);
+  const defs = useMemo(() => storyDefs(data, look, only), [data, only, look]);
   const handleActive = useCallback((index: number) => onActive?.(index), [onActive]);
   return (
     <>
