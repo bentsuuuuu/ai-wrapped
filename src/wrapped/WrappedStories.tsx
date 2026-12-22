@@ -281,7 +281,7 @@ const IntroStory = ({ data, def }: BodyProps) => {
   const copy = heroCopy(data.range);
   return (
     <>
-      <h1 className="w-display w-display-xl w-halo mt-4 text-white">
+      <h1 className="w-display w-display-xl w-halo mt-4 text-[color:var(--w-strong)]">
         {def.spec.title ? (
           <SplitText text={def.spec.title} fill="accent" />
         ) : (
@@ -333,7 +333,7 @@ const Ring = ({ percent }: { percent: number }) => {
   const c = 2 * Math.PI * r;
   return (
     <svg viewBox="0 0 180 180" width="180" height="180" className="w-ring" style={{ transform: "rotate(-90deg)" }}>
-      <circle cx="90" cy="90" r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="16" />
+      <circle cx="90" cy="90" r={r} fill="none" stroke="rgba(var(--w-ink-rgb), 0.1)" strokeWidth="16" />
       <circle
         cx="90"
         cy="90"
@@ -602,7 +602,7 @@ const agentRowsFrom = (data: SharePayload): AgentRow[] => {
       tokens: row.tokens,
       sessions: row.sessions,
       costUsd: row.costUsd,
-      color: SOURCE_COLORS[row.source] ?? "#d9d4ff",
+      color: SOURCE_COLORS[row.source] ?? "var(--w-lilac)",
       share: total > 0 ? row.tokens / total : 0,
     }));
   const major = mapped.filter((row) => row.share >= 0.01);
@@ -617,7 +617,7 @@ const agentRowsFrom = (data: SharePayload): AgentRow[] => {
       tokens: minor.reduce((s, r) => s + r.tokens, 0),
       sessions: minor.reduce((s, r) => s + r.sessions, 0),
       costUsd: minor.reduce((s, r) => s + r.costUsd, 0),
-      color: "#8f8a9e",
+      color: "var(--w-neutral)",
       share: minor.reduce((s, r) => s + r.share, 0),
     },
   ];
@@ -949,7 +949,7 @@ const ActivityStory = ({ data, def }: BodyProps) => {
             <i
               key={v}
               className="inline-block h-2.5 w-2.5 rounded-[3px]"
-              style={{ background: `color-mix(in srgb, var(--w-accent) ${v * 100}%, rgba(255,255,255,0.07))` }}
+              style={{ background: `color-mix(in srgb, var(--w-accent) ${v * 100}%, rgba(var(--w-ink-rgb), 0.07))` }}
             />
           ))}
           {t("activity.more")}
@@ -1019,7 +1019,7 @@ const CostStory = ({ data, def }: BodyProps) => {
       const top = [...data.modelBreakdown].sort((a, b) => b.costUsd - a.costUsd).slice(0, 6);
       series = top.map((row, i) => ({ key: row.model, label: row.model, color: MODEL_COLORS[i % MODEL_COLORS.length] }));
       const hasOthers = data.modelBreakdown.length > top.length;
-      if (hasOthers) series.push({ key: "__others", label: t("common.others"), color: "#8f8a9e" });
+      if (hasOthers) series.push({ key: "__others", label: t("common.others"), color: "var(--w-neutral)" });
       points = data.timeline.map((point) => {
         const row: AreaPoint = { date: point.date };
         let sum = 0;
@@ -1328,7 +1328,7 @@ const TopicsStory = ({ data, def }: BodyProps) => {
               {topic.share !== undefined ? <span className="w-num w-muted shrink-0">{topic.share.toFixed(0)}%</span> : null}
             </div>
             {topic.share !== undefined && maxShare > 0 ? (
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[rgba(255,255,255,0.08)]">
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[rgba(var(--w-ink-rgb),0.08)]">
                 <div className="h-full rounded-full bg-[var(--w-accent)]" style={{ width: `${(topic.share / maxShare) * 100}%` }} />
               </div>
             ) : null}
@@ -1451,7 +1451,7 @@ const PortraitStory = ({ data, def }: BodyProps) => {
                   <span className="font-semibold" style={{ fontStretch: "115%" }}>{trait.name}</span>
                   <span className="w-num w-muted">{trait.score}</span>
                 </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[rgba(255,255,255,0.08)]">
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[rgba(var(--w-ink-rgb),0.08)]">
                   <div className="w-trait-bar h-full rounded-full" style={{ width: `${trait.score}%`, ...stagger(5 + i) }} />
                 </div>
               </li>
@@ -1507,7 +1507,7 @@ export const SummaryCard = ({ data }: { data: SharePayload }) => {
       </div>
       <div className="mt-5 flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="w-display w-display-md text-white">
+          <p className="w-display w-display-md text-[color:var(--w-strong)]">
             {copy.lines[0]} <span className="w-italic w-holo-text">{copy.lines[1]}</span>
           </p>
           {card.name ? <p className="w-holo-name mt-2">{card.name}</p> : null}

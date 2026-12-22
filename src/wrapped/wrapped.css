@@ -38,6 +38,8 @@
   --w-shadow-strength: 1;
   --w-warn: #ff9a85;
   --w-good: #c6e84b;
+  --w-lilac: #d9d4ff; /* agent with no colour of its own */
+  --w-neutral: #8f8a9e; /* "Others" in charts */
   --w-panel: rgba(var(--w-panel-rgb), var(--w-panel-alpha));
   --w-panel-solid: #141219;
   --w-line: rgba(var(--w-ink-rgb), 0.1);
