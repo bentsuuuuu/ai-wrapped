@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { SESSION_SOURCES, type SessionSource } from "@shared/schema";
 import { knows, rankCloud, type NumberStyle, type PortraitMood, type SceneBackground, type SharePayload, type StoryNoteSpec } from "@shared/shareData";
 import { cardStyle } from "@shared/cardStyle";
+import { CLASSIC, type Look } from "@shared/themes";
 import { codingStatus } from "@shared/buildPayload";
 import { Bars, FloatTip, StackedArea, type AreaPoint, type AreaSeries } from "./charts";
 import { CountUp, SplitText, Story, stagger, useStorySeen } from "./primitives";
@@ -20,6 +21,7 @@ export type CostAgentFilter = "all" | SessionSource;
 export interface StoryDef {
   id: string;
   palette: StoryPalette;
+  look: Look;
   label: string;
   background: SceneBackground;
   numbers: NumberStyle;
@@ -32,6 +34,7 @@ export const scenePalette = ({ hex, accent }: StoryPalette): ScenePalette => ({ 
 
 interface WrappedStoriesProps {
   data: SharePayload;
+  look: Look;
   /** Deck mode: which stories have been reached, and refs to each layer. */
   seen?: ReadonlySet<number>;
   layerRef?: (index: number) => (node: HTMLElement | null) => void;
@@ -90,7 +93,7 @@ const dateRange = (from: string, to: string, format: (value: string) => string =
 const MODEL_COLORS = ["#ff6b5e", "#9d8bff", "#39c6c9", "#c6e84b", "#ffb347", "#ff7ac8", "#7fe3df", "#d9d4ff"];
 
 /** Which stories appear, in order. Exported so the app can draw progress bars. */
-type BaseDef = Omit<StoryDef, "spec" | "palette"> & { palette: StoryPaletteId };
+type BaseDef = Omit<StoryDef, "spec" | "palette" | "look"> & { palette: StoryPaletteId };
 
 const BASE_DEFS: Record<string, BaseDef> = {
   intro: { id: "intro", palette: "prism", label: "Intro", background: "strands", numbers: "count" },
@@ -122,7 +125,7 @@ const MOOD_SCENES: Record<PortraitMood, { palette: StoryPaletteId; background: S
   bold: { palette: "violet", background: "prism" },
 };
 
-export const storyDefs = (data: SharePayload, only?: string[]): StoryDef[] => {
+export const storyDefs = (data: SharePayload, only?: string[], look: Look = CLASSIC): StoryDef[] => {
   // A story appears only when it has something to show (logs or an
   // assistant's partial recap alike); the intro and the summary always do.
   const recap = data.recap;
@@ -150,6 +153,7 @@ export const storyDefs = (data: SharePayload, only?: string[]): StoryDef[] => {
     return {
       ...base,
       palette: STORY_PALETTES[base.palette],
+      look,
       label: storyLabel(id),
       background: spec.background ?? base.background,
       numbers: spec.numbers ?? base.numbers,
@@ -1145,7 +1149,7 @@ const TechText = lazy(() => import("./rb/TechText"));
 const BotAvatar = lazy(() => import("./BotAvatar"));
 
 /** A repository name drawn as technical lettering (codes when names are hidden). */
-const RepoName = ({ name, accent, big }: { name: string; accent: string; big?: boolean }) => {
+const RepoName = ({ name, color, accent, big }: { name: string; color: string; accent: string; big?: boolean }) => {
   const seen = useStorySeen();
   const fallback = <span className={big ? "w-repo-plain w-repo-plain-big" : "w-repo-plain"}>{name}</span>;
   if (!seen) return fallback;
@@ -1155,7 +1159,7 @@ const RepoName = ({ name, accent, big }: { name: string; accent: string; big?: b
         text={name}
         fontFamily="Archivo Wrapped, system-ui, sans-serif"
         fontWeight={big ? 800 : 700}
-        color="#ffffff"
+        color={color}
         accentColor={accent}
         align="left"
         labels={big}
@@ -1174,6 +1178,8 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
   const total = data.topRepos.reduce((sum, repo) => sum + repo.sessions, 0);
   const [first, ...rest] = data.topRepos;
   const accent = def.palette.accent;
+  // Lettering on a canvas, which cannot read var(--w-strong).
+  const color = def.look.card.strong;
   const hidden = data.reposMasked === true;
   return (
     <>
@@ -1197,7 +1203,7 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
         <article className="w-panel w-reveal-scale w-repo-top" style={stagger(2)}>
           <p className="w-label">{t("repos.first")}</p>
           <div className="w-repo-canvas w-repo-canvas-big">
-            <RepoName key={first.repo} name={first.repo} accent={accent} big />
+            <RepoName key={first.repo} name={first.repo} color={color} accent={accent} big />
           </div>
           <p className="w-stat-note w-num">
             {tp("n.sessions", first.sessions)} · {t("n.tokens", { n: formatTokens(first.tokens) })} · {formatDuration(first.durationMs)} ·{" "}
@@ -1210,7 +1216,7 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
           <li key={repo.repo} className="w-panel w-panel-tight w-reveal" style={stagger(4 + i)}>
             <span className="w-num w-muted">{i + 2}</span>
             <div className="w-repo-canvas">
-              <RepoName key={repo.repo} name={repo.repo} accent={accent} />
+              <RepoName key={repo.repo} name={repo.repo} color={color} accent={accent} />
             </div>
             <span className="w-num w-muted text-sm whitespace-nowrap">
               {tp("n.sessions", repo.sessions)} · {total > 0 ? ((repo.sessions / total) * 100).toFixed(0) : 0}%
@@ -1661,8 +1667,8 @@ const StoryNote = ({ author, text }: { author: string; text: string }) => (
   </aside>
 );
 
-const WrappedStories = ({ data, only, onActive, outro, instant, seen, layerRef, repos }: WrappedStoriesProps) => {
-  const defs = useMemo(() => storyDefs(data, only), [data, only]);
+const WrappedStories = ({ data, look, only, onActive, outro, instant, seen, layerRef, repos }: WrappedStoriesProps) => {
+  const defs = useMemo(() => storyDefs(data, only, look), [data, only, look]);
   const handleActive = useCallback((index: number) => onActive?.(index), [onActive]);
   return (
     <>
