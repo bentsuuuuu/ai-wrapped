@@ -51,6 +51,10 @@
   --w-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --w-font: "Archivo Wrapped", "Archivo", "Helvetica Neue", Arial, sans-serif;
   --w-radius: 28px;
+  --w-font-display: var(--w-font);
+  --w-display-scale: 1;
+  --w-radius-scale: 1;
+  --w-radius-pill: 999px;
 }
 
 html,
@@ -109,7 +113,7 @@ body {
 /* ---------- type ---------- */
 
 .w-display {
-  font-family: var(--w-font);
+  font-family: var(--w-font-display);
   font-stretch: 125%;
   font-weight: 800;
   letter-spacing: -0.035em;
@@ -118,19 +122,19 @@ body {
 }
 
 .w-display-xl {
-  font-size: clamp(3.2rem, 9vw, 8.5rem);
+  font-size: calc(clamp(3.2rem, 9vw, 8.5rem) * var(--w-display-scale));
 }
 
 .w-display-lg {
-  font-size: clamp(2.4rem, 5.6vw, 5rem);
+  font-size: calc(clamp(2.4rem, 5.6vw, 5rem) * var(--w-display-scale));
 }
 
 .w-display-md {
-  font-size: clamp(1.8rem, 3.6vw, 3rem);
+  font-size: calc(clamp(1.8rem, 3.6vw, 3rem) * var(--w-display-scale));
 }
 
 .w-display-sm {
-  font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+  font-size: calc(clamp(1.25rem, 2.2vw, 1.75rem) * var(--w-display-scale));
   letter-spacing: -0.02em;
   line-height: 1;
 }
@@ -263,7 +267,7 @@ html.w-snap-soft {
   position: relative;
   background: var(--w-panel);
   border: 1px solid var(--w-line);
-  border-radius: 22px;
+  border-radius: calc(22px * var(--w-radius-scale));
   padding: 1.05rem 1.2rem;
   overflow: hidden;
   -webkit-backdrop-filter: blur(10px);
@@ -272,7 +276,7 @@ html.w-snap-soft {
 
 .w-panel-tight {
   padding: 0.8rem 1rem;
-  border-radius: 18px;
+  border-radius: calc(18px * var(--w-radius-scale));
 }
 
 .w-stat-value {
@@ -425,7 +429,7 @@ html.w-snap-soft {
   gap: 0.45rem;
   height: 2.4rem;
   padding: 0 1.1rem;
-  border-radius: 999px;
+  border-radius: var(--w-radius-pill);
   border: 1px solid var(--w-line-strong);
   background: rgba(var(--w-panel-rgb), max(0.6, var(--w-panel-alpha)));
   color: var(--w-text);
@@ -479,7 +483,7 @@ html.w-snap-soft {
   display: inline-flex;
   padding: 3px;
   gap: 2px;
-  border-radius: 999px;
+  border-radius: var(--w-radius-pill);
   border: 1px solid var(--w-line-strong);
   background: rgba(var(--w-panel-rgb), max(0.6, var(--w-panel-alpha)));
 }
@@ -488,7 +492,7 @@ html.w-snap-soft {
   height: 2rem;
   padding: 0 0.9rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--w-radius-pill);
   background: transparent;
   color: var(--w-text-2);
   font: inherit;
@@ -508,7 +512,7 @@ html.w-snap-soft {
 .w-select {
   height: 2.4rem;
   padding: 0 2.1rem 0 1rem;
-  border-radius: 999px;
+  border-radius: var(--w-radius-pill);
   border: 1px solid var(--w-line-strong);
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 20 20' fill='%23f6f4fb'%3E%3Cpath d='M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.1 1.02l-4.25 4.5a.75.75 0 0 1-1.1 0l-4.25-4.5a.75.75 0 0 1 .02-1.06z'/%3E%3C/svg%3E")
@@ -633,7 +637,7 @@ html.w-snap-soft {
   z-index: 50;
   width: 18rem;
   padding: 0.35rem;
-  border-radius: 20px;
+  border-radius: calc(20px * var(--w-radius-scale));
   border: 1px solid var(--w-line-strong);
   background: rgba(var(--w-raised-rgb), 0.97);
   box-shadow: 0 24px 60px rgba(0, 0, 0, calc(0.5 * var(--w-shadow-strength)));
@@ -649,7 +653,7 @@ html.w-snap-soft {
   gap: 0.1rem;
   padding: 0.65rem 0.8rem;
   border: 0;
-  border-radius: 14px;
+  border-radius: calc(14px * var(--w-radius-scale));
   background: transparent;
   color: var(--w-text);
   font: inherit;
@@ -684,7 +688,7 @@ html.w-snap-soft {
   max-width: min(36rem, calc(100vw - 2rem));
   transform: translateX(-50%);
   padding: 0.8rem 1.1rem;
-  border-radius: 18px;
+  border-radius: calc(18px * var(--w-radius-scale));
   border: 1px solid var(--w-line-strong);
   background: rgba(var(--w-raised-rgb), 0.97);
   box-shadow: 0 24px 60px rgba(0, 0, 0, calc(0.5 * var(--w-shadow-strength)));
@@ -742,7 +746,7 @@ html.w-snap-soft {
   pointer-events: none;
   min-width: 11rem;
   padding: 0.6rem 0.75rem;
-  border-radius: 14px;
+  border-radius: calc(14px * var(--w-radius-scale));
   border: 1px solid var(--w-line-strong);
   background: rgba(var(--w-raised-rgb), 0.96);
   box-shadow: 0 18px 40px rgba(0, 0, 0, calc(0.5 * var(--w-shadow-strength)));
@@ -953,7 +957,7 @@ html.w-calm .w-scroll {
   }
   .w-panel {
     padding: 0.75rem 0.85rem;
-    border-radius: 16px;
+    border-radius: calc(16px * var(--w-radius-scale));
   }
   .w-panel-tight {
     padding: 0.6rem 0.75rem;
@@ -1108,7 +1112,7 @@ html.w-calm .w-scroll {
   margin-top: 1.25rem;
   max-width: 46rem;
   padding: 0.9rem 1.15rem 1rem 0.9rem;
-  border-radius: 22px;
+  border-radius: calc(22px * var(--w-radius-scale));
   border: 1px solid color-mix(in srgb, var(--w-accent) 40%, transparent);
   background: rgba(var(--w-scrim-rgb), 0.82);
 }
@@ -1396,7 +1400,7 @@ html.w-deck-lock body {
 }
 
 .w-podium-share {
-  font-family: var(--w-font);
+  font-family: var(--w-font-display);
   font-weight: 800;
   font-stretch: 125%;
   font-size: clamp(1.5rem, 3vw, 2.4rem);
@@ -1412,7 +1416,7 @@ html.w-deck-lock body {
   justify-content: flex-start;
   gap: 0.35rem;
   padding-top: 0.9rem;
-  border-radius: 18px 18px 6px 6px;
+  border-radius: calc(18px * var(--w-radius-scale)) calc(18px * var(--w-radius-scale)) calc(6px * var(--w-radius-scale)) calc(6px * var(--w-radius-scale));
   border: 1px solid rgba(var(--w-ink-rgb), 0.1);
   border-top-color: color-mix(in srgb, var(--w-agent, var(--w-strong)) 70%, transparent);
   background:
@@ -1431,7 +1435,7 @@ html.w-deck-lock body {
 }
 
 .w-podium-place {
-  font-family: var(--w-font);
+  font-family: var(--w-font-display);
   font-weight: 800;
   font-stretch: 125%;
   font-size: clamp(1.6rem, 3vw, 2.4rem);
@@ -1474,7 +1478,7 @@ html.w-deck-lock body {
   align-items: center;
   gap: 0.4rem;
   padding: 0.35rem 0.7rem;
-  border-radius: 999px;
+  border-radius: var(--w-radius-pill);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -1509,7 +1513,7 @@ html.w-deck-lock body {
 
 .w-repo-plain {
   display: block;
-  font-family: var(--w-font);
+  font-family: var(--w-font-display);
   font-weight: 700;
   font-size: 1.4rem;
   line-height: 2.75rem;
@@ -1809,7 +1813,7 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
 .w-dialog {
   width: min(24rem, 100%);
   padding: 1.5rem;
-  border-radius: 24px;
+  border-radius: calc(24px * var(--w-radius-scale));
   border: 1px solid var(--w-line);
   background: rgba(var(--w-dialog-rgb), 0.92);
   text-align: center;
@@ -1822,7 +1826,7 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   align-items: flex-start;
   gap: 0.6rem;
   padding: 0.65rem 0.8rem;
-  border-radius: 14px;
+  border-radius: calc(14px * var(--w-radius-scale));
   cursor: pointer;
   text-align: left;
 }
@@ -1854,7 +1858,7 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   width: 100%;
   resize: vertical;
   padding: 1rem 1.1rem;
-  border-radius: 20px;
+  border-radius: calc(20px * var(--w-radius-scale));
   border: 1px solid var(--w-line-strong);
   background: rgba(var(--w-scrim-rgb), 0.78);
   color: var(--w-text);
@@ -1883,7 +1887,7 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   display: block;
   width: 100%;
   padding: 0.6rem 0.8rem;
-  border-radius: 14px;
+  border-radius: calc(14px * var(--w-radius-scale));
   border: 1px solid var(--w-line-strong);
   background: rgba(var(--w-scrim-rgb), 0.9);
   color: var(--w-text);
@@ -1905,7 +1909,7 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
 .w-dialog {
   width: min(30rem, 100%);
   padding: 1.6rem;
-  border-radius: 24px;
+  border-radius: calc(24px * var(--w-radius-scale));
   border: 1px solid var(--w-line-strong);
   background: rgba(var(--w-raised-rgb), 0.98);
   box-shadow: 0 30px 80px rgba(0, 0, 0, calc(0.55 * var(--w-shadow-strength)));
@@ -1989,7 +1993,7 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
 }
 .w-holo-type {
   padding: 0.3rem 0.75rem;
-  border-radius: 999px;
+  border-radius: var(--w-radius-pill);
   border: 1px solid color-mix(in srgb, var(--c1) 70%, transparent);
   background: color-mix(in srgb, var(--c1) 16%, transparent);
   color: color-mix(in srgb, var(--c1) 60%, var(--w-tint));
