@@ -635,6 +635,12 @@ Measure `dist-site`'s standalone `wrapped.html` before and after (1,171,382 byte
 
 `paletteVars` also sets `--w-on-accent` per story, because the three palettes have different accents.
 
+Notes from the PR 1 review:
+
+- `displayWeight` has no reader yet. Emit it as `--w-display-weight`, and let the rules that use `--w-font-display` read `font-weight: var(--w-display-weight, <today's value>)`. Classic does not set the variable.
+- The repository names (`RepoName`) are drawn on a canvas in `look.card.strong` with `look.fontDisplay`, so `card.strong` must also be readable on the page's panels, and the font must be loaded before the canvas draws.
+- The example data has no cost, repos, hours or portrait story, and the screenshots miss them. Capture `src/site/public/demo.txt` as well.
+
 Test: Classic gives `{}`; every other look sets every `--w-*` colour variable declared in `:root` of `wrapped.css`, read from the file, minus a short allow-list written in the test; no value contains `oklch`, `var(` or `undefined`.
 
 **Step 3: `useLook(look)`** in a `useLayoutEffect`: set the variables, `data-theme`, `data-variant` and `color-scheme` on `document.documentElement`, and `<meta name="theme-color">` if present. The cleanup restores the previous values. The dashboard and import page share the document with the shell, so leaving variables behind would theme them too.
