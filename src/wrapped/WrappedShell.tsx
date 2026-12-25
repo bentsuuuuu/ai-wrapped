@@ -1,12 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SharePayload } from "@shared/shareData";
-import { CLASSIC, lookOf } from "@shared/themes";
+import { CLASSIC, lookOf, type Look } from "@shared/themes";
 import WrappedStories, { scenePalette, storyDefs, type RepoControls } from "./WrappedStories";
 import { useLook } from "./look";
 import { LogoMark } from "./primitives";
 import { CrystalBall, SceneBackdrop, type SceneCenter } from "./scenes";
 import { STORY_PALETTES } from "./palettes";
 import { requestSound, SoundButton } from "./music/SoundButton";
+import { ThemePicker } from "./ThemePicker";
 import { resolveLocale, setLocale, t } from "./i18n";
 import { calmMotion, setCalmMotion, systemPrefersReducedMotion } from "./motion";
 
@@ -23,6 +24,8 @@ interface WrappedShellProps {
   logoHref?: string;
   /** Local app only: show/hide repository names. */
   repos?: RepoControls;
+  /** Only for the person making the wrapped: offers the looks and hands over the one picked. */
+  onLook?: (look: Look) => void;
 }
 
 const TOPBAR_SPACE = 96;
@@ -59,7 +62,7 @@ const INTERACTIVE = "a, button, select, input, textarea, label, summary, [role='
  * Only the current story's neighbours keep a live background.
  * Flow mode (print, reduced motion): a plain scrolling page.
  */
-const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: WrappedShellProps) => {
+const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos, onLook }: WrappedShellProps) => {
   // Language first, so every story renders in it: the agent's (its notes are
   // written in it), else the browser's.
   const locale = resolveLocale(data.notes?.lang);
@@ -72,6 +75,10 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
   const [gate, setGate] = useState(() => !instant);
   const gateRef = useRef(gate);
   gateRef.current = gate;
+  // The deck holds still while the theme picker is open.
+  const [picking, setPicking] = useState(false);
+  const pickingRef = useRef(picking);
+  pickingRef.current = picking;
   const [deck] = useState(() => wantsDeck(instant));
   const [active, setActive] = useState(0);
   const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set(instant ? [0] : []));
@@ -229,7 +236,7 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
   const go = useCallback(
     (index: number) => {
       // The start screen holds the deck on the first story until it's dismissed.
-      if (gateRef.current) return;
+      if (gateRef.current || pickingRef.current) return;
       const target = Math.max(0, Math.min(defs.length - 1, index));
       const from = progressRef.current;
       if (tween.current) cancelAnimationFrame(tween.current.frame);
@@ -302,8 +309,8 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
     };
 
     const onKey = (event: KeyboardEvent) => {
-      // Keys belong to the start screen's buttons while it's open.
-      if (gateRef.current) return;
+      // Keys belong to the start screen or the theme picker while one is open.
+      if (gateRef.current || pickingRef.current) return;
       const tag = (event.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || event.metaKey || event.ctrlKey || event.altKey) return;
       const next = ["ArrowDown", "PageDown", "ArrowRight", " "].includes(event.key);
@@ -448,7 +455,7 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
       const isLast = index >= defs.length - 1;
       const duration = STORY_MS[def?.id ?? ""] ?? DEFAULT_STORY_MS;
       const running =
-        autoplay && !gateRef.current && !isLast && !tween.current && !holding.current && document.visibilityState === "visible";
+        autoplay && !gateRef.current && !pickingRef.current && !isLast && !tween.current && !holding.current && document.visibilityState === "visible";
       if (running) elapsed.current += dt;
       bars.current.forEach((bar, i) => {
         if (!bar) return;
@@ -485,6 +492,8 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
   };
 
   const jump = (index: number) => {
+    setPicking(false);
+    pickingRef.current = false;
     if (deck) {
       go(index);
       return;
@@ -509,14 +518,15 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
             data-on={i === active ? "true" : "false"}
           >
             {(deck ? Math.abs(i - active) <= 1 : i === active) ? (
-              <>
+              // A new look gets new canvases: a backdrop that restarts on its old one finds the WebGL context it gave up.
+              <Fragment key={`${look.theme}-${look.variant}`}>
                 <SceneBackdrop id={def.background} palette={scenePalette(def.palette)} look={look} center={anchors[i]} />
                 {def.id === "outro" && def.background === "halo" ? (
                   <div className="w-scene-ball" style={look === CLASSIC ? undefined : { opacity: look.intensity }}>
                     <CrystalBall color={look === CLASSIC ? "#5ba1f2" : def.palette.hex[0]} theme={look.variant} />
                   </div>
                 ) : null}
-              </>
+              </Fragment>
             ) : null}
           </div>
         ))}
@@ -570,6 +580,7 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
           </div>
         </div>
       ) : null}
+      {picking ? <div className="w-menu-away" data-no-tap onClick={() => setPicking(false)} /> : null}
       <header className="w-topbar">
         <div className="w-topbar-inner">
           <a
@@ -611,6 +622,7 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
               </button>
             ) : null}
             {instant ? null : <SoundButton data={data} storyId={current?.id ?? "intro"} />}
+            {onLook ? <ThemePicker look={look} onLook={onLook} open={picking} onOpen={setPicking} /> : null}
             {actions}
           </div>
         </div>

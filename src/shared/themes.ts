@@ -90,3 +90,9 @@ export const lookOf = (theme: unknown, variant: unknown): Look =>
 /** What goes into a payload: nothing for Classic, so old and new payloads match. */
 export const lookFields = (look: Look): { theme?: ThemeId; variant?: Variant } =>
   look === CLASSIC ? {} : { theme: look.theme, variant: look.variant };
+
+/** `value` with the look's fields set, and none left over for Classic. */
+export const withLook = <T extends object>(value: T, look: Look): T => {
+  const { theme: _theme, variant: _variant, ...rest } = value as T & { theme?: unknown; variant?: unknown };
+  return { ...rest, ...lookFields(look) } as T;
+};

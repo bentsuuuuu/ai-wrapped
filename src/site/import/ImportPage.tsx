@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { decodeShareData, encodeShareData, type SharePayload } from "@shared/shareData";
+import { withLook, type Look } from "@shared/themes";
 import { convertInput, readImportFragment } from "@shared/wrappedInput";
 import WrappedShell from "../../wrapped/WrappedShell";
 import { LogoMark } from "../../wrapped/primitives";
@@ -130,6 +131,13 @@ const ImportPage = () => {
     }
   };
 
+  // The HTML file is made from the input and the link from the payload. A published link keeps its theme.
+  const pickLook = (look: Look) => {
+    if (view.kind !== "preview" || busy) return;
+    setPublished(null);
+    setView({ ...view, payload: withLook(view.payload, look), input: view.input ? withLook(view.input, look) : view.input });
+  };
+
   const saveHtml = async () => {
     if (view.kind !== "preview") return;
     try {
@@ -212,6 +220,7 @@ const ImportPage = () => {
       <WrappedShell
         data={view.payload}
         logoHref="/"
+        onLook={pickLook}
         actions={
           <>
             <button type="button" className="w-pill" onClick={() => setView({ kind: "edit", warnings: view.warnings })}>

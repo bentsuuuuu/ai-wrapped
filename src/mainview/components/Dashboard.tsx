@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { encodeShareData, hideRepoNames } from "@shared/shareData";
-import { CLASSIC, lookOf } from "@shared/themes";
+import { CLASSIC, lookOf, withLook, type Look } from "@shared/themes";
 import WrappedShell from "../../wrapped/WrappedShell";
 import { LogoMark } from "../../wrapped/primitives";
 import { IdleBackdrop } from "../../wrapped/scenes";
@@ -15,6 +15,8 @@ type ShareAction = "link" | "image";
 
 /** Local view only; what gets shared is asked at share time. */
 const SHOW_REPOS_KEY = "aiw-local-repo-names";
+/** The look picked here, as "bentsu-dark"; without one the data decides. */
+const THEME_KEY = "aiw-local-theme";
 
 interface Toast {
   text: string;
@@ -86,10 +88,25 @@ const Dashboard = () => {
       return !value;
     });
   }, []);
-  const payload = useMemo(
-    () => (data.payload ? (showRepos ? data.payload : hideRepoNames(data.payload)) : null),
-    [data.payload, showRepos],
-  );
+  const [look, setLook] = useState<Look | null>(() => {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      return saved === null ? null : lookOf(...(saved.split("-") as [string, string?]));
+    } catch {
+      return null;
+    }
+  });
+  const pickLook = useCallback((next: Look) => {
+    setLook(next);
+    try {
+      localStorage.setItem(THEME_KEY, `${next.theme}-${next.variant}`);
+    } catch {
+      // Not persisted; still applies for this session.
+    }
+  }, []);
+  // Shown and shared alike.
+  const themed = useMemo(() => (data.payload && look ? withLook(data.payload, look) : data.payload), [data.payload, look]);
+  const payload = useMemo(() => (themed ? (showRepos ? themed : hideRepoNames(themed)) : null), [themed, showRepos]);
 
   const showToast = useCallback((next: Toast) => {
     window.clearTimeout(toastTimer.current);
@@ -114,10 +131,10 @@ const Dashboard = () => {
 
   const runShare = useCallback(
     async (action: ShareAction, hideNames: boolean) => {
-      if (!data.payload || busy) return;
+      if (!themed || busy) return;
       setMenuOpen(false);
       setBusy(action);
-      const shared = hideNames ? hideRepoNames(data.payload) : data.payload;
+      const shared = hideNames ? hideRepoNames(themed) : themed;
       try {
         if (action === "image") {
           const canvas = await renderSummaryCanvas(shared);
@@ -155,7 +172,7 @@ const Dashboard = () => {
         setBusy(null);
       }
     },
-    [busy, data.payload, showToast],
+    [busy, themed, showToast],
   );
 
   const hasRepos = Boolean(data.payload && data.payload.topRepos.length > 0);
@@ -288,6 +305,7 @@ const Dashboard = () => {
         data={payload}
         actions={actions}
         outro={outro}
+        onLook={pickLook}
         repos={{ shown: showRepos, onToggle: toggleRepos }}
       />
       {toastNode}

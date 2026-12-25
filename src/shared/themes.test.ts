@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { CLASSIC, lookFields, lookOf } from "./themes";
+import { CLASSIC, lookFields, lookOf, withLook } from "./themes";
 import { LOOKS } from "./themes.generated";
 
 test("anything unknown is Classic", () => {
@@ -15,4 +15,13 @@ test("every themed look is found by its ids, and light is the default variant", 
   }
   expect(lookOf("bentsu", undefined).variant).toBe("light");
   expect(lookFields(CLASSIC)).toEqual({});
+});
+
+test("withLook sets, replaces and removes the fields", () => {
+  const bentsu = lookOf("bentsu", "dark");
+  const plain = { aiw: 1 };
+  expect(withLook(plain, bentsu)).toEqual({ aiw: 1, theme: "bentsu", variant: "dark" } as typeof plain);
+  expect(withLook({ aiw: 1, theme: "pigrabb" }, bentsu)).toEqual({ aiw: 1, theme: "bentsu", variant: "dark" } as { aiw: number; theme: string });
+  expect(Object.keys(withLook({ aiw: 1, theme: "bentsu", variant: "dark" }, CLASSIC))).toEqual(["aiw"]);
+  expect(plain).toEqual({ aiw: 1 });
 });
