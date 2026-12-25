@@ -2,7 +2,10 @@
 // Shader still in the background, wide display type on a dark card.
 
 import type { SharePayload } from "@shared/shareData";
-import { STORY_PALETTES } from "./palettes";
+import { cardColors, cardInk } from "@shared/cardStyle";
+import { alpha } from "@shared/contrast";
+import { CLASSIC, lookOf, type Look } from "@shared/themes";
+import { STORY_PALETTES, storyPaletteOf } from "./palettes";
 import { renderShaderStill, seedFromString } from "./shader";
 import { SOURCE_LABELS } from "./lib/constants";
 import { formatNumber, formatTokens } from "./lib/formatters";
@@ -32,7 +35,18 @@ const rangeTitle = (range: string): [string, string] => {
   return map[range] ?? ["My AI", "Wrapped"];
 };
 
-const setFont = (ctx: Ctx, weight: number, size: number, stretch: "normal" | "expanded" | "ultra-expanded", italic = false) => {
+/** Weight of a Theme's text font: the labels are small, and every Theme has a face near it. */
+const THEMED_TEXT = 600;
+
+/** Classic's face as given; a Theme's display font for the 800 weight, its text font for the rest. */
+const setFont = (ctx: Ctx, look: Look, weight: number, size: number, stretch: "normal" | "expanded" | "ultra-expanded", italic = false) => {
+  if (look !== CLASSIC) {
+    const display = weight === 800;
+    const px = display ? size * look.displayScale : size;
+    ctx.font = `${display ? look.displayWeight : THEMED_TEXT} ${px}px "${display ? look.fontDisplay : look.fontText}", ${FAMILY}`;
+    if ("letterSpacing" in ctx) ctx.letterSpacing = display ? `${(look.displayTracking ?? 0) * px}px` : "0px";
+    return;
+  }
   ctx.font = `${italic ? "italic " : ""}${weight} ${size}px ${FAMILY}`;
   if ("fontStretch" in ctx) ctx.fontStretch = stretch;
 };
@@ -61,10 +75,20 @@ const shortDate = (value: string): string => {
 };
 
 export const renderSummaryCanvas = async (data: SharePayload): Promise<HTMLCanvasElement> => {
+  const look = lookOf(data.theme, data.variant);
+  const classic = look === CLASSIC;
+  // Without the text only the Latin file loads, not Latin Extended.
+  const names = `A${[...data.agentBreakdown, ...data.modelBreakdown].map((row) => ("model" in row ? row.model : row.label)).join("")}`;
   try {
     await Promise.all([
       document.fonts.load(`800 64px "Archivo Wrapped"`),
       document.fonts.load(`600 20px "Archivo Wrapped"`),
+      ...(classic
+        ? []
+        : [
+            document.fonts.load(`${look.displayWeight} 64px "${look.fontDisplay}"`, names),
+            document.fonts.load(`${THEMED_TEXT} 20px "${look.fontText}"`),
+          ]),
     ]);
   } catch {
     // Fallback fonts are fine.
@@ -78,11 +102,28 @@ export const renderSummaryCanvas = async (data: SharePayload): Promise<HTMLCanva
   if (!ctx) throw new Error("Canvas is not available");
   ctx.scale(scale, scale);
 
-  const storyPalette = STORY_PALETTES.prism;
+  const { card } = look;
+  const { frame, title } = cardColors(data, look);
+  const dim = (opacity: number) => cardInk(look, opacity);
+  const linear = (x0: number, y0: number, x1: number, y1: number, colors: readonly string[]) => {
+    const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
+    colors.forEach((color, i) => gradient.addColorStop(i / (colors.length - 1), color));
+    return gradient;
+  };
+
+  const storyPalette = look.palettes?.[0] ? storyPaletteOf(look.palettes[0], look) : STORY_PALETTES.prism;
   const seed = seedFromString(`${data.dateFrom}:${data.dateTo}:${Math.round(data.totalTokens)}`);
   const field = renderShaderStill(IMAGE_WIDTH, IMAGE_HEIGHT, storyPalette.palette, seed, 18);
+  if (!classic) {
+    ctx.fillStyle = look.base;
+    ctx.fillRect(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
+    ctx.globalAlpha = look.intensity;
+  }
   if (field) {
     ctx.drawImage(field, 0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
+  } else if (!classic) {
+    ctx.fillStyle = linear(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT, storyPalette.hex);
+    ctx.fillRect(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
   } else {
     const g = ctx.createLinearGradient(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
     g.addColorStop(0, "#ff6b5e");
@@ -98,11 +139,12 @@ export const renderSummaryCanvas = async (data: SharePayload): Promise<HTMLCanva
   const cardY = pad;
   const cardW = IMAGE_WIDTH - pad * 2;
   const cardH = IMAGE_HEIGHT - pad * 2;
-  roundRect(ctx, cardX, cardY, cardW, cardH, 32);
-  ctx.fillStyle = "rgba(12, 11, 16, 0.86)";
+  ctx.globalAlpha = 1;
+  roundRect(ctx, cardX, cardY, cardW, cardH, classic ? 32 : look.radiusPanel);
+  ctx.fillStyle = classic ? "rgba(12, 11, 16, 0.86)" : alpha(card.face, card.faceAlpha);
   ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.12)";
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = classic ? "rgba(255,255,255,0.12)" : linear(cardX, cardY, cardX + cardW, cardY + cardH, frame);
+  ctx.lineWidth = classic ? 1 : 3;
   ctx.stroke();
 
   const inner = cardX + 48;
@@ -110,21 +152,17 @@ export const renderSummaryCanvas = async (data: SharePayload): Promise<HTMLCanva
 
   // Title
   const [line1, line2] = rangeTitle(data.range);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = card.strong;
   ctx.textBaseline = "alphabetic";
-  setFont(ctx, 800, 76, "ultra-expanded");
+  setFont(ctx, look, 800, 76, "ultra-expanded");
   ctx.fillText(line1, inner, cardY + 120);
   const line1Width = ctx.measureText(`${line1} `).width;
-  setFont(ctx, 800, 76, "ultra-expanded", true);
-  const titleGradient = ctx.createLinearGradient(inner + line1Width, 0, inner + line1Width + 420, 0);
-  titleGradient.addColorStop(0, "#ff9a85");
-  titleGradient.addColorStop(0.5, "#7cf0a8");
-  titleGradient.addColorStop(1, "#7fa8ff");
-  ctx.fillStyle = titleGradient;
+  setFont(ctx, look, 800, 76, "ultra-expanded", true);
+  ctx.fillStyle = linear(inner + line1Width, 0, inner + line1Width + 420, 0, classic ? ["#ff9a85", "#7cf0a8", "#7fa8ff"] : title);
   ctx.fillText(fitText(ctx, line2, right - inner - line1Width), inner + line1Width, cardY + 120);
 
-  setFont(ctx, 600, 16, "expanded");
-  ctx.fillStyle = "rgba(246,244,251,0.55)";
+  setFont(ctx, look, 600, 16, "expanded");
+  ctx.fillStyle = dim(0.55);
   ctx.fillText(`${shortDate(data.dateFrom)} – ${shortDate(data.dateTo)}`.toUpperCase(), inner, cardY + 158);
 
   // Stats row
@@ -137,34 +175,34 @@ export const renderSummaryCanvas = async (data: SharePayload): Promise<HTMLCanva
   const colW = (right - inner) / stats.length;
   stats.forEach(([label, value], i) => {
     const x = inner + i * colW;
-    setFont(ctx, 600, 13, "expanded");
-    ctx.fillStyle = "rgba(246,244,251,0.5)";
+    setFont(ctx, look, 600, 13, "expanded");
+    ctx.fillStyle = dim(0.5);
     ctx.fillText(label, x, cardY + 236);
-    setFont(ctx, 800, 44, "ultra-expanded");
-    ctx.fillStyle = "#ffffff";
+    setFont(ctx, look, 800, 44, "ultra-expanded");
+    ctx.fillStyle = card.strong;
     ctx.fillText(fitText(ctx, value, colW - 16), x, cardY + 288);
   });
 
   // Divider
-  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  ctx.fillStyle = alpha(card.line, card.lineAlpha);
   ctx.fillRect(inner, cardY + 324, right - inner, 1);
 
   // Top agents
   const totalAgentTokens = data.agentBreakdown.reduce((sum, row) => sum + row.tokens, 0);
   const agents = [...data.agentBreakdown].sort((a, b) => b.tokens - a.tokens).slice(0, 3);
-  setFont(ctx, 600, 13, "expanded");
-  ctx.fillStyle = "rgba(246,244,251,0.5)";
+  setFont(ctx, look, 600, 13, "expanded");
+  ctx.fillStyle = dim(0.5);
   ctx.fillText("TOP AGENTS", inner, cardY + 368);
   agents.forEach((row, i) => {
     const y = cardY + 408 + i * 38;
-    setFont(ctx, 500, 18, "normal");
-    ctx.fillStyle = "#b6a8ff";
+    setFont(ctx, look, 500, 18, "normal");
+    ctx.fillStyle = card.accent;
     ctx.fillText(String(i + 1), inner, y);
-    setFont(ctx, 800, 24, "expanded");
-    ctx.fillStyle = "#ffffff";
+    setFont(ctx, look, 800, 24, "expanded");
+    ctx.fillStyle = card.strong;
     ctx.fillText(fitText(ctx, row.label || SOURCE_LABELS[row.source], 300), inner + 30, y);
-    setFont(ctx, 600, 18, "normal");
-    ctx.fillStyle = "rgba(246,244,251,0.7)";
+    setFont(ctx, look, 600, 18, "normal");
+    ctx.fillStyle = dim(0.7);
     const pct = totalAgentTokens > 0 ? `${((row.tokens / totalAgentTokens) * 100).toFixed(0)}%` : "";
     ctx.textAlign = "right";
     ctx.fillText(pct, inner + 440, y);
@@ -174,21 +212,21 @@ export const renderSummaryCanvas = async (data: SharePayload): Promise<HTMLCanva
   // Top model + streak
   const topModel = [...data.modelBreakdown].sort((a, b) => b.tokens - a.tokens)[0];
   const colX = inner + 540;
-  setFont(ctx, 600, 13, "expanded");
-  ctx.fillStyle = "rgba(246,244,251,0.5)";
+  setFont(ctx, look, 600, 13, "expanded");
+  ctx.fillStyle = dim(0.5);
   ctx.fillText("TOP MODEL", colX, cardY + 368);
-  setFont(ctx, 800, 24, "expanded");
-  ctx.fillStyle = "#ffffff";
+  setFont(ctx, look, 800, 24, "expanded");
+  ctx.fillStyle = card.strong;
   ctx.fillText(fitText(ctx, topModel?.model ?? "—", right - colX), colX, cardY + 408);
-  setFont(ctx, 600, 13, "expanded");
-  ctx.fillStyle = "rgba(246,244,251,0.5)";
+  setFont(ctx, look, 600, 13, "expanded");
+  ctx.fillStyle = dim(0.5);
   ctx.fillText("CURRENT STREAK", colX, cardY + 452);
-  setFont(ctx, 800, 24, "expanded");
-  ctx.fillStyle = "#ffffff";
+  setFont(ctx, look, 800, 24, "expanded");
+  ctx.fillStyle = card.strong;
   ctx.fillText(`${formatNumber(data.currentStreakDays)} ${data.currentStreakDays === 1 ? "day" : "days"}`, colX, cardY + 488);
 
-  setFont(ctx, 700, 14, "expanded");
-  ctx.fillStyle = "rgba(246,244,251,0.6)";
+  setFont(ctx, look, 700, 14, "expanded");
+  ctx.fillStyle = dim(0.6);
   ctx.textAlign = "right";
   ctx.fillText("AI-WRAPPED.COM", right, cardY + cardH - 30);
   ctx.textAlign = "left";

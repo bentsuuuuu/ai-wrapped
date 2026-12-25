@@ -4,7 +4,9 @@
 // how much was done. Same inputs, same card, on the page and on the server.
 
 import { codingStatus } from "./buildPayload";
+import { alpha, mix, readable } from "./contrast";
 import { knows, type PortraitMood, type SharePayload } from "./shareData";
+import { CLASSIC, type Look } from "./themes";
 
 export type CardTypeId = PortraitMood | "nightOwl" | "earlyBird" | "morning" | "afternoon" | "evening" | "builder";
 
@@ -62,6 +64,33 @@ export const cardStyle = (data: SharePayload): CardStyle => {
   const name = portrait?.name ?? data.recap?.archetype?.name ?? null;
   return { type, colors: CARD_COLORS[type], rarity: rarityOf(data), name };
 };
+
+export interface CardColors {
+  /** Frame and glow: main, second, highlight. */
+  frame: readonly [string, string, string];
+  /** Title gradient stops. */
+  title: readonly string[];
+  /** Type badge, rarity with its stars, and the card's name. */
+  badge: string;
+  rarity: string;
+  name: string;
+}
+
+/** How strongly the type badge is filled with its own colour. */
+export const BADGE_TINT = 0.16;
+
+/** The card's colours: from its type in Classic, from the Theme otherwise. */
+export const cardColors = (data: SharePayload, look: Look): CardColors => {
+  if (!look.frame || !look.titleGradient) {
+    const [c1, c2, c3] = cardStyle(data).colors;
+    return { frame: [c1, c2, c3], title: [c1, c3, c2], badge: c1, rarity: c3, name: c3 };
+  }
+  const { accent, face, strong, text } = look.card;
+  return { frame: look.frame, title: look.titleGradient, badge: readable(accent, mix(accent, face, BADGE_TINT), text, 4.6), rarity: strong, name: strong };
+};
+
+/** Card text at an opacity, for canvas and SVG. Small text under 0.65 is below 4.5:1 on a Theme's face. */
+export const cardInk = (look: Look, opacity: number): string => alpha(look.card.text, look === CLASSIC ? opacity : Math.max(opacity, 0.65));
 
 /** English labels (the server card; the page uses its translations). */
 export const CARD_TYPE_LABELS: Record<CardTypeId, string> = {

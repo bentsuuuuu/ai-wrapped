@@ -1,23 +1,15 @@
 import { useLayoutEffect } from "react";
-import { contrast, inkOn, mix, readable } from "@shared/contrast";
+import { inkOn, readable } from "@shared/contrast";
+import { worstPanel } from "@shared/lookColors";
 import { CLASSIC, type Look } from "@shared/themes";
 
 /** After a Theme's own font: scripts it lacks fall through to today's stack (--w-font in wrapped.css). */
 const FALLBACK_FONTS = '"Archivo Wrapped", "Archivo", "Helvetica Neue", Arial, sans-serif';
-/** Display tracking in em. The defaults in wrapped.css are tuned for wide Archivo; -0.01 is the approved
- *  artboards' value, and Fredoka's round digits touch each other without extra room. */
-export const trackingOf = (look: Look): number => (look.fontDisplay === "Fredoka" ? 0.03 : -0.01);
 const CLASSIC_GOOD = "#c6e84b";
 const CLASSIC_WARN = "#ff9a85";
 
 /** "12, 11, 16": the commas matter, see the note in wrapped.css. */
 const triple = (hex: string): string => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ");
-
-/** The panel where text is hardest to read, over any backdrop colour of the Look. */
-const worstPanel = (look: Look): string =>
-  (look.palettes ?? [])
-    .flatMap((palette) => palette.colors.map((color) => mix(look.surface, mix(color, look.base, look.intensity), look.panelAlpha)))
-    .reduce((worst, panel) => (contrast(look.text, panel) < contrast(look.text, worst) ? panel : worst), look.surface);
 
 /** The variables of wrapped.css's :root for a Look. Classic is the defaults already there. */
 export const lookVars = (look: Look): Record<string, string> => {
@@ -35,8 +27,8 @@ export const lookVars = (look: Look): Record<string, string> => {
     "--w-dim-2-rgb": base,
     "--w-panel-rgb": surface,
     "--w-chip-rgb": surface,
-    "--w-card-from-rgb": surface,
-    "--w-card-to-rgb": surface,
+    "--w-card-from-rgb": triple(look.card.face),
+    "--w-card-to-rgb": triple(look.card.face),
     "--w-raised-rgb": raised,
     "--w-dialog-rgb": raised,
     "--w-panel-solid": look.raised,
@@ -63,7 +55,7 @@ export const lookVars = (look: Look): Record<string, string> => {
     "--w-font": `"${look.fontText}", ${FALLBACK_FONTS}`,
     "--w-font-display": `"${look.fontDisplay}", ${FALLBACK_FONTS}`,
     "--w-display-weight": String(look.displayWeight),
-    "--w-tracking": `${trackingOf(look)}em`,
+    "--w-tracking": `${look.displayTracking}em`,
     "--w-display-scale": String(look.displayScale),
     "--w-radius": `${look.radiusPanel}px`,
     "--w-radius-scale": String(look.radiusPanel / 28),

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { encodeShareData, hideRepoNames } from "@shared/shareData";
+import { CLASSIC, lookOf } from "@shared/themes";
 import WrappedShell from "../../wrapped/WrappedShell";
 import { LogoMark } from "../../wrapped/primitives";
 import { IdleBackdrop } from "../../wrapped/scenes";
@@ -130,10 +131,13 @@ const Dashboard = () => {
         const encoded = encodeShareData(shared);
 
         let image: string | undefined;
-        try {
-          image = canvasToPreviewJpegBase64(await renderSummaryCanvas(shared));
-        } catch {
-          image = undefined;
+        // The server draws the preview of a themed share itself.
+        if (lookOf(shared.theme, shared.variant) === CLASSIC) {
+          try {
+            image = canvasToPreviewJpegBase64(await renderSummaryCanvas(shared));
+          } catch {
+            image = undefined;
+          }
         }
         const created = await createShareLink(encoded, image);
         let url: string;

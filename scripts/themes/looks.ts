@@ -15,6 +15,8 @@ interface Source {
   fontText: string;
   displayWeight: number;
   displayScale: number;
+  /** em. -0.01 is the approved artboards' value; Fredoka's round digits touch each other without extra room. */
+  displayTracking: number;
   texture: Look["texture"];
   /** Approved values: the strongest backdrop and most see-through panel that pass the contrast gate. */
   intensity: PerVariant;
@@ -33,6 +35,7 @@ const SOURCES: Source[] = [
     fontText: "Zen Maru Gothic",
     displayWeight: 900,
     displayScale: 1.04,
+    displayTracking: -0.01,
     texture: "grain",
     intensity: { light: 0.55, dark: 0.45 },
     panelAlpha: { light: 0.65, dark: 0.7 },
@@ -46,6 +49,7 @@ const SOURCES: Source[] = [
     fontText: "IBM Plex Sans",
     displayWeight: 700,
     displayScale: 1.08,
+    displayTracking: -0.01,
     texture: "grid",
     intensity: { light: 0.7, dark: 0.45 },
     panelAlpha: { light: 0.5, dark: 0.75 },
@@ -59,6 +63,7 @@ const SOURCES: Source[] = [
     fontText: "Geist",
     displayWeight: 700,
     displayScale: 1.08,
+    displayTracking: 0.03,
     texture: "none",
     intensity: { light: 0.3, dark: 0.45 },
     panelAlpha: { light: 0.5, dark: 0.95 },
@@ -125,6 +130,7 @@ const fromSource = (src: Source, variant: Variant): Look => {
     fontText: src.fontText,
     displayWeight: src.displayWeight,
     displayScale: src.displayScale,
+    displayTracking: src.displayTracking,
     radiusPanel: parseFloat(raw("radius-lg")),
     radiusControl: parseFloat(raw("radius-md")),
     texture: src.texture,

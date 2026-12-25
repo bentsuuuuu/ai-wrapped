@@ -1976,7 +1976,8 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
 }
 
 /* ---------- collectible summary card ---------- */
-/* Neon frame in the result's colours (--c1..--c3), a slow holographic sheen. */
+/* Neon frame in the result's colours (--c1..--c3), a slow holographic sheen.
+   Themed looks take the frame from the Theme and set --c-badge, --c-rarity, --c-name and --c-title. */
 
 .w-holo-card {
   position: relative;
@@ -2031,10 +2032,13 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
     background-position: 0% 0;
   }
 }
+/* At full strength a Theme's frame colours take the card's labels under 4.5:1. */
+[data-theme] .w-holo-sheen {
+  opacity: 0.5;
+}
 /* Screen can only lighten, so on light paper the sheen is a faint wash of ink. */
 [data-variant="light"] .w-holo-sheen {
   mix-blend-mode: multiply;
-  opacity: 0.5;
 }
 .w-holo-top {
   display: flex;
@@ -2047,7 +2051,7 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   border-radius: var(--w-radius-pill);
   border: 1px solid color-mix(in srgb, var(--c1) 70%, transparent);
   background: color-mix(in srgb, var(--c1) 16%, transparent);
-  color: color-mix(in srgb, var(--c1) 60%, var(--w-tint));
+  color: var(--c-badge, color-mix(in srgb, var(--c1) 60%, var(--w-tint)));
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -2055,7 +2059,7 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   text-shadow: 0 0 12px color-mix(in srgb, var(--c1) 70%, transparent);
 }
 .w-holo-rarity {
-  color: color-mix(in srgb, var(--c3) 55%, var(--w-tint));
+  color: var(--c-rarity, color-mix(in srgb, var(--c3) 55%, var(--w-tint)));
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -2066,17 +2070,39 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   opacity: 0.25;
 }
 .w-holo-text {
-  background: linear-gradient(90deg, var(--c1), var(--c3), var(--c2));
+  background: linear-gradient(90deg, var(--c-title, var(--c1), var(--c3), var(--c2)));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
 }
 .w-holo-name {
-  color: color-mix(in srgb, var(--c3) 40%, var(--w-tint));
+  color: var(--c-name, color-mix(in srgb, var(--c3) 40%, var(--w-tint)));
   font-weight: 700;
   font-stretch: 115%;
   text-shadow: 0 0 18px color-mix(in srgb, var(--c3) 55%, transparent);
+}
+/* The approved themed card: opaque face, badge in its own colour, upright title, no neon on the letters. */
+[data-theme] .w-holo-card {
+  /* The faint colour is measured on panels; on the raised face it can be under 4.5:1. */
+  --w-text-3: var(--w-text-2);
+  background:
+    linear-gradient(rgb(var(--w-card-from-rgb)), rgb(var(--w-card-to-rgb))) padding-box,
+    conic-gradient(from var(--w-holo-angle, 0deg), var(--c1), var(--c2), var(--c3), var(--c1)) border-box;
+}
+[data-theme] .w-holo-type {
+  border-color: var(--c-badge);
+  background: color-mix(in srgb, var(--c-badge) 16%, transparent);
+  text-shadow: none;
+}
+[data-theme] .w-holo-name {
+  text-shadow: none;
+}
+[data-theme] .w-holo-card .w-italic {
+  transform: none;
+  /* The gradient fills the line box, which is shorter than Zen Maru Gothic's descenders. */
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
 }
 .w-calm .w-holo-card,
 .w-calm .w-holo-sheen {

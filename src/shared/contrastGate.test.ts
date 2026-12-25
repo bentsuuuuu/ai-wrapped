@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { lookVars } from "../wrapped/look";
+import { BADGE_TINT, cardColors, cardInk } from "./cardStyle";
 import { contrast, inkOn, mix } from "./contrast";
+import type { SharePayload } from "./shareData";
 import { CLASSIC } from "./themes";
 import { LOOKS } from "./themes.generated";
 
@@ -41,6 +43,14 @@ for (const look of LOOKS) {
     check("root accent on base", palettes[0]?.accent ?? "", base, BODY);
     const face = mix(card.face, card.base, card.faceAlpha);
     check("card strong text on face", card.strong, face, BODY);
+    const { badge, rarity, name } = cardColors({} as SharePayload, look);
+    check("card type on its badge", badge, mix(badge, face, BADGE_TINT), BODY);
+    check("card rarity on face", rarity, face, BODY);
+    check("card name on face", name, face, BODY);
+    check("card labels on face", look.muted, face, BODY);
+    check("card rank number on face", card.accent, face, BODY);
+    // The faintest labels, drawn at half opacity in Classic.
+    check("card small text on face", mix(card.text, face, Number(cardInk(look, 0.5).match(/([\d.]+)\)$/)?.[1])), face, BODY);
     expect(look.titleGradient).toHaveLength(2);
     for (const end of look.titleGradient ?? []) check("title gradient on card face", end, face, LARGE);
 

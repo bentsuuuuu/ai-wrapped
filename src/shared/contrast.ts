@@ -26,17 +26,20 @@ export const mix = (fg: string, bg: string, alpha: number): string => {
 /** The label colour on a fill: whichever of the two reads better. */
 export const inkOn = (fill: string, { text, base }: { text: string; base: string }): string => (contrast(text, fill) > contrast(base, fill) ? text : base);
 
-/** HSV saturation, 0 to 1. */
-const saturation = (hex: string): number => {
+/** Near-white, grey or black: HSV saturation under 0.12. */
+export const isGrey = (hex: string): boolean => {
   const rgb = hexToRgb(hex);
   const max = Math.max(...rgb);
-  return max === 0 ? 0 : (max - Math.min(...rgb)) / max;
+  return max === 0 || (max - Math.min(...rgb)) / max < 0.12;
 };
+
+/** `#rrggbb` at an opacity, for canvas and SVG. */
+export const alpha = (hex: string, a: number): string => `rgba(${hexToRgb(hex).join(",")},${a})`;
 
 /** A data colour that reads on `base`: unchanged when it already does. */
 export const readable = (color: string, base: string, ink: string, min = 3): string => {
   if (contrast(color, base) >= min) return color;
-  if (saturation(color) < 0.12) return ink; // near-white and grey marks
+  if (isGrey(color)) return ink;
   for (let s = 0.1; s < 1; s += 0.1) {
     const next = mix(ink, color, s);
     if (contrast(next, base) >= min) return next;

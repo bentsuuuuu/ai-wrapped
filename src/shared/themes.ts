@@ -27,7 +27,6 @@ export interface CardInk {
   accent: string;
 }
 
-/** The complete type. Later tasks fill it in; they do not add fields. */
 export interface Look {
   theme: ThemeId;
   name: string;
@@ -49,6 +48,8 @@ export interface Look {
   fontText: string;
   displayWeight: number;
   displayScale: number;
+  /** em; null: each renderer keeps the tracking it has today (Classic). */
+  displayTracking: number | null;
   /** px */
   radiusPanel: number;
   radiusControl: number;
@@ -72,7 +73,7 @@ export const CLASSIC: Look = {
   line: "#ffffff1a", lineStrong: "#ffffff38",
   text: "#f6f4fb", muted: "#f6f4fbb8", faint: "#f6f4fb80",
   intensity: 1, panelAlpha: 0.52,
-  fontDisplay: "Archivo Wrapped", fontText: "Archivo Wrapped", displayWeight: 800, displayScale: 1,
+  fontDisplay: "Archivo Wrapped", fontText: "Archivo Wrapped", displayWeight: 800, displayScale: 1, displayTracking: null,
   radiusPanel: 28, radiusControl: 999,
   texture: "none", textureValue: "",
   palettes: null, frame: null, titleGradient: null,
