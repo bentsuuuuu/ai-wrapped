@@ -1,5 +1,5 @@
 import "./site.css";
-import { THEMES } from "../wrapped/palettes";
+import { STORY_PALETTES } from "../wrapped/palettes";
 import { browserLocale, intlTag, setLocale, t, tp, type MessageKey } from "../wrapped/i18n";
 import { calmMotion } from "../wrapped/motion";
 
@@ -66,7 +66,7 @@ if (locale !== "en") {
 const backdrop = document.getElementById("hero-backdrop");
 const reduced = calmMotion();
 if (backdrop) {
-  backdrop.style.setProperty("--w-fallback", THEMES.prism.fallback);
+  backdrop.style.setProperty("--w-fallback", STORY_PALETTES.prism.fallback);
   void (async () => {
     const [{ createElement }, { createRoot }, { default: Strands }] = await Promise.all([
       import("react"),
@@ -76,7 +76,7 @@ if (backdrop) {
     const host = document.createElement("div");
     host.className = "absolute inset-0";
     backdrop.appendChild(host);
-    const t = THEMES.prism;
+    const t = STORY_PALETTES.prism;
     createRoot(host).render(
       createElement(Strands, { colors: [t.hex[0], t.hex[1], t.accent, t.hex[3], t.hex[2]], speed: reduced ? 0 : 0.75 }),
     );

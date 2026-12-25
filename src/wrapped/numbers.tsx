@@ -46,8 +46,8 @@ export const FancyNumber = ({ value, format, look = "count", className, colors }
             tileRadius="0.1em"
             flipsPerChar={7}
             stagger={0.05}
-            tileColor="rgba(12,11,16,0.86)"
-            textColor="#ffffff"
+            tileColor="rgba(var(--w-scrim-rgb), 0.86)"
+            textColor="var(--w-strong)"
             glare={0.25}
             aria-hidden="true"
           />

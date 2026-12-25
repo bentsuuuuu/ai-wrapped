@@ -71,7 +71,7 @@ export const Donut = ({ slices, size = 260, thickness = 34, center, activeKey, o
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="rgba(255,255,255,0.08)"
+          stroke="rgba(var(--w-ink-rgb), 0.08)"
           strokeWidth={thickness}
         />
         {total > 0 &&
@@ -217,7 +217,7 @@ export const StackedArea = ({ data, series, height = 260, formatValue, formatDat
             x2={width}
             y1={y(tick)}
             y2={y(tick)}
-            stroke="rgba(255,255,255,0.1)"
+            stroke="rgba(var(--w-ink-rgb), 0.1)"
             strokeDasharray="3 6"
             vectorEffect="non-scaling-stroke"
           />
@@ -248,7 +248,7 @@ export const StackedArea = ({ data, series, height = 260, formatValue, formatDat
             x2={x(hover)}
             y1={padTop}
             y2={padTop + innerHeight}
-            stroke="rgba(255,255,255,0.6)"
+            stroke="rgba(var(--w-ink-rgb), 0.6)"
             vectorEffect="non-scaling-stroke"
           />
         ) : null}
@@ -327,13 +327,13 @@ export const Bars = ({ data, height = 240, labelEvery = 3 }: BarsProps) => {
             onMouseLeave={() => setHover(null)}
           >
             <div
-              className="w-grow-y w-full rounded-t-[6px]"
+              className="w-grow-y w-full rounded-t-[calc(6px*var(--w-radius-scale))]"
               style={
                 {
                   "--i": i,
                   height: `${Math.max(d.value > 0 ? 2 : 0, (d.value / max) * 100)}%`,
                   background: d.highlight ? "var(--w-accent)" : "color-mix(in srgb, var(--w-accent) 38%, transparent)",
-                  outline: hover === i ? "2px solid #fff" : undefined,
+                  outline: hover === i ? "2px solid var(--w-strong)" : undefined,
                 } as CSSProperties
               }
             />

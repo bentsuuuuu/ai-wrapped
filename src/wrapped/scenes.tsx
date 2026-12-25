@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { SceneBackground } from "@shared/shareData";
+import { CLASSIC, type Look } from "@shared/themes";
 import { runSceneShader, type SceneShaderId } from "./sceneShader";
-import { THEMES } from "./palettes";
+import { STORY_PALETTES } from "./palettes";
 
-/** Colours a background is drawn with: four theme colours + accent. */
+/** Colours a background is drawn with: four Story Palette colours + accent. */
 export interface ScenePalette {
   colors: [string, string, string, string];
   accent: string;
@@ -27,17 +28,15 @@ const Prism = lazy(() => import("./rb/Prism"));
 const Galaxy = lazy(() => import("./rb/Galaxy"));
 const DarkVeil = lazy(() => import("./rb/DarkVeil"));
 
-const BASE = "#0d0b10";
-
-const ShaderScene = ({ id, palette, radius }: { id: SceneShaderId; palette: ScenePalette; radius?: number }) => {
+const ShaderScene = ({ id, palette, look, radius }: { id: SceneShaderId; palette: ScenePalette; look: Look; radius?: number }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const key = palette.colors.join();
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    return runSceneShader(canvas, id, { colors: palette.colors, base: BASE, radius }) ?? undefined;
+    return runSceneShader(canvas, id, { colors: palette.colors, base: look.base, radius }) ?? undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, key, radius]);
+  }, [id, key, look.base, radius]);
   return <canvas ref={ref} className="absolute inset-0 block h-full w-full" />;
 };
 
@@ -51,13 +50,13 @@ const Blueprint = ({ palette }: { palette: ScenePalette }) => (
 /** Where a background centres itself, in units of the screen's short side from the middle (y up). */
 export type SceneCenter = [x: number, y: number];
 
-const render = (id: SceneBackground, p: ScenePalette, center?: SceneCenter): ReactNode => {
+const render = (id: SceneBackground, p: ScenePalette, look: Look, center?: SceneCenter): ReactNode => {
   const [c0, c1, c2, c3] = p.colors;
   switch (id) {
     case "strands":
       return <Strands colors={[c0, c1, p.accent, c3, c2]} speed={0.75} />;
     case "heatwave":
-      return <Heatwave colors={[c0, c2, c1, c3, p.accent]} backgroundColor={BASE} />;
+      return <Heatwave colors={[c0, c2, c1, c3, p.accent]} backgroundColor={look.base} />;
     case "light-tunnel":
       return (
         <LightTunnel
@@ -78,14 +77,14 @@ const render = (id: SceneBackground, p: ScenePalette, center?: SceneCenter): Rea
     case "line-spiral":
       return <LineSpiral colors={[c3, c2, c0]} />;
     case "halo":
-      return <ShaderScene id="halo" palette={p} radius={0.2} />;
+      return <ShaderScene id="halo" palette={p} look={look} radius={0.2} />;
     case "lanes":
-      return <ShaderScene id="lanes" palette={p} />;
+      return <ShaderScene id="lanes" palette={p} look={look} />;
     case "blueprint":
       return <Blueprint palette={p} />;
     // Clicks and taps move between stories, so click effects stay off.
     case "letter-glitch":
-      return <LetterGlitch glitchColors={[c0, c1, c2, p.accent]} baseColor={c3} backgroundColor={BASE} clickEffect="none" centerFade={0.35} />;
+      return <LetterGlitch glitchColors={[c0, c1, c2, p.accent]} baseColor={c3} backgroundColor={look.base} clickEffect="none" centerFade={0.35} />;
     case "faulty-terminal":
       return <FaultyTerminal tint={p.accent} glyphs="characters" scale={1.4} brightness={0.7} clickEffect="none" />;
     case "threads":
@@ -99,16 +98,16 @@ const render = (id: SceneBackground, p: ScenePalette, center?: SceneCenter): Rea
     case "prism":
       return <Prism colors={[c0, c1, c2, c3]} animationType="rotate" glow={1} />;
     case "galaxy":
-      return <Galaxy starColors={[c3, c1, p.accent]} backgroundColor={BASE} clickWarp={false} />;
+      return <Galaxy starColors={[c3, c1, p.accent]} backgroundColor={look.base} clickWarp={false} />;
     case "dark-veil":
       return <DarkVeil color={c0} />;
   }
 };
 
 /** One story's full-bleed background. */
-export const SceneBackdrop = ({ id, palette, center }: { id: SceneBackground; palette: ScenePalette; center?: SceneCenter }) => (
-  <div className="absolute inset-0" style={{ background: BASE }}>
-    <Suspense fallback={null}>{render(id, palette, center)}</Suspense>
+export const SceneBackdrop = ({ id, palette, look, center }: { id: SceneBackground; palette: ScenePalette; look: Look; center?: SceneCenter }) => (
+  <div className="absolute inset-0" style={{ background: look.base }}>
+    <Suspense fallback={null}>{render(id, palette, look, center)}</Suspense>
   </div>
 );
 
@@ -138,11 +137,11 @@ export const CrystalBall = ({ color }: { color: string }) => (
 
 /** Background for loading and error screens. */
 export const IdleBackdrop = () => {
-  const t = THEMES.prism;
+  const t = STORY_PALETTES.prism;
   return (
     <div className="w-scenes" aria-hidden="true">
       <div className="w-scene" style={{ opacity: 1 }}>
-        <SceneBackdrop id="strands" palette={{ colors: [t.hex[0], t.hex[1], t.hex[2], t.hex[3]], accent: t.accent }} />
+        <SceneBackdrop id="strands" palette={{ colors: [t.hex[0], t.hex[1], t.hex[2], t.hex[3]], accent: t.accent }} look={CLASSIC} />
       </div>
     </div>
   );

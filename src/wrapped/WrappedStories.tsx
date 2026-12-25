@@ -2,10 +2,11 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { SESSION_SOURCES, type SessionSource } from "@shared/schema";
 import { knows, rankCloud, type NumberStyle, type PortraitMood, type SceneBackground, type SharePayload, type StoryNoteSpec } from "@shared/shareData";
 import { cardStyle } from "@shared/cardStyle";
+import type { Look } from "@shared/themes";
 import { codingStatus } from "@shared/buildPayload";
 import { Bars, FloatTip, StackedArea, type AreaPoint, type AreaSeries } from "./charts";
 import { CountUp, SplitText, Story, stagger, useStorySeen } from "./primitives";
-import { THEMES, type ThemeId } from "./palettes";
+import { STORY_PALETTES, type StoryPalette, type StoryPaletteId } from "./palettes";
 import { BRAND_COLORS, BrandLogo, brandForAgent, brandForModel } from "./brandIcons";
 import { FancyNumber } from "./numbers";
 import type { ScenePalette } from "./scenes";
@@ -19,7 +20,8 @@ export type CostAgentFilter = "all" | SessionSource;
 
 export interface StoryDef {
   id: string;
-  theme: ThemeId;
+  palette: StoryPalette;
+  look: Look;
   label: string;
   background: SceneBackground;
   numbers: NumberStyle;
@@ -28,13 +30,11 @@ export interface StoryDef {
 }
 
 /** Colours a story's background is drawn with. */
-export const scenePalette = (theme: ThemeId): ScenePalette => {
-  const t = THEMES[theme];
-  return { colors: [t.hex[0], t.hex[1], t.hex[2], t.hex[3]], accent: t.accent };
-};
+export const scenePalette = ({ hex, accent }: StoryPalette): ScenePalette => ({ colors: [hex[0], hex[1], hex[2], hex[3]], accent });
 
 interface WrappedStoriesProps {
   data: SharePayload;
+  look: Look;
   /** Deck mode: which stories have been reached, and refs to each layer. */
   seen?: ReadonlySet<number>;
   layerRef?: (index: number) => (node: HTMLElement | null) => void;
@@ -93,39 +93,39 @@ const dateRange = (from: string, to: string, format: (value: string) => string =
 const MODEL_COLORS = ["#ff6b5e", "#9d8bff", "#39c6c9", "#c6e84b", "#ffb347", "#ff7ac8", "#7fe3df", "#d9d4ff"];
 
 /** Which stories appear, in order. Exported so the app can draw progress bars. */
-type BaseDef = Omit<StoryDef, "spec">;
+type BaseDef = Omit<StoryDef, "spec" | "palette" | "look"> & { palette: StoryPaletteId };
 
 const BASE_DEFS: Record<string, BaseDef> = {
-  intro: { id: "intro", theme: "prism", label: "Intro", background: "strands", numbers: "count" },
-  time: { id: "time", theme: "lagoon", label: "Time", background: "heatwave", numbers: "split-flap" },
-  prompts: { id: "prompts", theme: "ember", label: "Prompts", background: "letter-glitch", numbers: "echo" },
-  models: { id: "models", theme: "violet", label: "Models", background: "light-tunnel", numbers: "count" },
-  agents: { id: "agents", theme: "coral", label: "Agents", background: "side-rays", numbers: "count" },
-  cloud: { id: "cloud", theme: "ice", label: "Beyond", background: "strands", numbers: "count" },
-  activity: { id: "activity", theme: "teal", label: "Activity", background: "sliced-waves", numbers: "echo" },
-  cost: { id: "cost", theme: "lime", label: "Spend", background: "lanes", numbers: "echo" },
-  repos: { id: "repos", theme: "ember", label: "Repos", background: "blueprint", numbers: "count" },
-  hours: { id: "hours", theme: "night", label: "Hours", background: "line-spiral", numbers: "count" },
-  topics: { id: "topics", theme: "violet", label: "Topics", background: "aurora", numbers: "count" },
-  highlights: { id: "highlights", theme: "lime", label: "Highlights", background: "threads", numbers: "count" },
-  archetype: { id: "archetype", theme: "night", label: "Archetype", background: "galaxy", numbers: "count" },
-  portrait: { id: "portrait", theme: "violet", label: "Portrait", background: "iridescence", numbers: "count" },
-  outro: { id: "outro", theme: "spectrum", label: "Summary", background: "halo", numbers: "count" },
+  intro: { id: "intro", palette: "prism", label: "Intro", background: "strands", numbers: "count" },
+  time: { id: "time", palette: "lagoon", label: "Time", background: "heatwave", numbers: "split-flap" },
+  prompts: { id: "prompts", palette: "ember", label: "Prompts", background: "letter-glitch", numbers: "echo" },
+  models: { id: "models", palette: "violet", label: "Models", background: "light-tunnel", numbers: "count" },
+  agents: { id: "agents", palette: "coral", label: "Agents", background: "side-rays", numbers: "count" },
+  cloud: { id: "cloud", palette: "ice", label: "Beyond", background: "strands", numbers: "count" },
+  activity: { id: "activity", palette: "teal", label: "Activity", background: "sliced-waves", numbers: "echo" },
+  cost: { id: "cost", palette: "lime", label: "Spend", background: "lanes", numbers: "echo" },
+  repos: { id: "repos", palette: "ember", label: "Repos", background: "blueprint", numbers: "count" },
+  hours: { id: "hours", palette: "night", label: "Hours", background: "line-spiral", numbers: "count" },
+  topics: { id: "topics", palette: "violet", label: "Topics", background: "aurora", numbers: "count" },
+  highlights: { id: "highlights", palette: "lime", label: "Highlights", background: "threads", numbers: "count" },
+  archetype: { id: "archetype", palette: "night", label: "Archetype", background: "galaxy", numbers: "count" },
+  portrait: { id: "portrait", palette: "violet", label: "Portrait", background: "iridescence", numbers: "count" },
+  outro: { id: "outro", palette: "spectrum", label: "Summary", background: "halo", numbers: "count" },
 };
 
 /** Each portrait mood gets its own background and colours. */
-const MOOD_LOOKS: Record<PortraitMood, { theme: ThemeId; background: SceneBackground }> = {
-  calm: { theme: "ice", background: "aurora" },
-  focused: { theme: "lagoon", background: "threads" },
-  curious: { theme: "night", background: "galaxy" },
-  playful: { theme: "coral", background: "iridescence" },
-  intense: { theme: "ember", background: "plasma" },
-  chaotic: { theme: "lime", background: "faulty-terminal" },
-  warm: { theme: "coral", background: "heatwave" },
-  bold: { theme: "violet", background: "prism" },
+const MOOD_SCENES: Record<PortraitMood, { palette: StoryPaletteId; background: SceneBackground }> = {
+  calm: { palette: "ice", background: "aurora" },
+  focused: { palette: "lagoon", background: "threads" },
+  curious: { palette: "night", background: "galaxy" },
+  playful: { palette: "coral", background: "iridescence" },
+  intense: { palette: "ember", background: "plasma" },
+  chaotic: { palette: "lime", background: "faulty-terminal" },
+  warm: { palette: "coral", background: "heatwave" },
+  bold: { palette: "violet", background: "prism" },
 };
 
-export const storyDefs = (data: SharePayload, only?: string[]): StoryDef[] => {
+export const storyDefs = (data: SharePayload, look: Look, only?: string[]): StoryDef[] => {
   // A story appears only when it has something to show (logs or an
   // assistant's partial recap alike); the intro and the summary always do.
   const recap = data.recap;
@@ -149,9 +149,11 @@ export const storyDefs = (data: SharePayload, only?: string[]): StoryDef[] => {
   const defs = ids.map((id): StoryDef => {
     const spec = data.notes?.stories[id as keyof NonNullable<SharePayload["notes"]>["stories"]] ?? {};
     // The portrait takes its look from its mood (the agent can still pick a background).
-    const base = id === "portrait" && mood ? { ...BASE_DEFS.portrait, ...MOOD_LOOKS[mood] } : BASE_DEFS[id];
+    const base = id === "portrait" && mood ? { ...BASE_DEFS.portrait, ...MOOD_SCENES[mood] } : BASE_DEFS[id];
     return {
       ...base,
+      palette: STORY_PALETTES[base.palette],
+      look,
       label: storyLabel(id),
       background: spec.background ?? base.background,
       numbers: spec.numbers ?? base.numbers,
@@ -178,8 +180,8 @@ interface BodyProps {
 
 /** Echo/trail colours for a story's numbers. */
 const numberColors = (def: StoryDef): [string, string] => {
-  const t = THEMES[def.theme];
-  return [t.accent, t.hex[2]];
+  const { accent, hex } = def.palette;
+  return [accent, hex[2]];
 };
 
 const StatPanel = ({
@@ -283,7 +285,7 @@ const IntroStory = ({ data, def }: BodyProps) => {
   const copy = heroCopy(data.range);
   return (
     <>
-      <h1 className="w-display w-display-xl w-halo mt-4 text-white">
+      <h1 className="w-display w-display-xl w-halo mt-4 text-[color:var(--w-strong)]">
         {def.spec.title ? (
           <SplitText text={def.spec.title} fill="accent" />
         ) : (
@@ -335,7 +337,7 @@ const Ring = ({ percent }: { percent: number }) => {
   const c = 2 * Math.PI * r;
   return (
     <svg viewBox="0 0 180 180" width="180" height="180" className="w-ring" style={{ transform: "rotate(-90deg)" }}>
-      <circle cx="90" cy="90" r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="16" />
+      <circle cx="90" cy="90" r={r} fill="none" stroke="rgba(var(--w-ink-rgb), 0.1)" strokeWidth="16" />
       <circle
         cx="90"
         cy="90"
@@ -604,7 +606,7 @@ const agentRowsFrom = (data: SharePayload): AgentRow[] => {
       tokens: row.tokens,
       sessions: row.sessions,
       costUsd: row.costUsd,
-      color: SOURCE_COLORS[row.source] ?? "#d9d4ff",
+      color: SOURCE_COLORS[row.source] ?? "var(--w-lilac)",
       share: total > 0 ? row.tokens / total : 0,
     }));
   const major = mapped.filter((row) => row.share >= 0.01);
@@ -619,7 +621,7 @@ const agentRowsFrom = (data: SharePayload): AgentRow[] => {
       tokens: minor.reduce((s, r) => s + r.tokens, 0),
       sessions: minor.reduce((s, r) => s + r.sessions, 0),
       costUsd: minor.reduce((s, r) => s + r.costUsd, 0),
-      color: "#8f8a9e",
+      color: "var(--w-neutral)",
       share: minor.reduce((s, r) => s + r.share, 0),
     },
   ];
@@ -951,7 +953,7 @@ const ActivityStory = ({ data, def }: BodyProps) => {
             <i
               key={v}
               className="inline-block h-2.5 w-2.5 rounded-[3px]"
-              style={{ background: `color-mix(in srgb, var(--w-accent) ${v * 100}%, rgba(255,255,255,0.07))` }}
+              style={{ background: `color-mix(in srgb, var(--w-accent) ${v * 100}%, rgba(var(--w-ink-rgb), 0.07))` }}
             />
           ))}
           {t("activity.more")}
@@ -1021,7 +1023,7 @@ const CostStory = ({ data, def }: BodyProps) => {
       const top = [...data.modelBreakdown].sort((a, b) => b.costUsd - a.costUsd).slice(0, 6);
       series = top.map((row, i) => ({ key: row.model, label: row.model, color: MODEL_COLORS[i % MODEL_COLORS.length] }));
       const hasOthers = data.modelBreakdown.length > top.length;
-      if (hasOthers) series.push({ key: "__others", label: t("common.others"), color: "#8f8a9e" });
+      if (hasOthers) series.push({ key: "__others", label: t("common.others"), color: "var(--w-neutral)" });
       points = data.timeline.map((point) => {
         const row: AreaPoint = { date: point.date };
         let sum = 0;
@@ -1147,7 +1149,7 @@ const TechText = lazy(() => import("./rb/TechText"));
 const BotAvatar = lazy(() => import("./BotAvatar"));
 
 /** A repository name drawn as technical lettering (codes when names are hidden). */
-const RepoName = ({ name, accent, big }: { name: string; accent: string; big?: boolean }) => {
+const RepoName = ({ name, font, color, accent, big }: { name: string; font: string; color: string; accent: string; big?: boolean }) => {
   const seen = useStorySeen();
   const fallback = <span className={big ? "w-repo-plain w-repo-plain-big" : "w-repo-plain"}>{name}</span>;
   if (!seen) return fallback;
@@ -1155,9 +1157,9 @@ const RepoName = ({ name, accent, big }: { name: string; accent: string; big?: b
     <Suspense fallback={fallback}>
       <TechText
         text={name}
-        fontFamily="Archivo Wrapped, system-ui, sans-serif"
+        fontFamily={font}
         fontWeight={big ? 800 : 700}
-        color="#ffffff"
+        color={color}
         accentColor={accent}
         align="left"
         labels={big}
@@ -1175,7 +1177,10 @@ const RepoName = ({ name, accent, big }: { name: string; accent: string; big?: b
 const ReposStory = ({ data, def, repos }: BodyProps) => {
   const total = data.topRepos.reduce((sum, repo) => sum + repo.sessions, 0);
   const [first, ...rest] = data.topRepos;
-  const accent = THEMES[def.theme].accent;
+  const accent = def.palette.accent;
+  // Lettering on a canvas, which cannot read var(--w-strong) or the page's font.
+  const color = def.look.card.strong;
+  const font = `${def.look.fontDisplay}, system-ui, sans-serif`;
   const hidden = data.reposMasked === true;
   return (
     <>
@@ -1199,7 +1204,7 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
         <article className="w-panel w-reveal-scale w-repo-top" style={stagger(2)}>
           <p className="w-label">{t("repos.first")}</p>
           <div className="w-repo-canvas w-repo-canvas-big">
-            <RepoName key={first.repo} name={first.repo} accent={accent} big />
+            <RepoName key={first.repo} name={first.repo} font={font} color={color} accent={accent} big />
           </div>
           <p className="w-stat-note w-num">
             {tp("n.sessions", first.sessions)} · {t("n.tokens", { n: formatTokens(first.tokens) })} · {formatDuration(first.durationMs)} ·{" "}
@@ -1212,7 +1217,7 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
           <li key={repo.repo} className="w-panel w-panel-tight w-reveal" style={stagger(4 + i)}>
             <span className="w-num w-muted">{i + 2}</span>
             <div className="w-repo-canvas">
-              <RepoName key={repo.repo} name={repo.repo} accent={accent} />
+              <RepoName key={repo.repo} name={repo.repo} font={font} color={color} accent={accent} />
             </div>
             <span className="w-num w-muted text-sm whitespace-nowrap">
               {tp("n.sessions", repo.sessions)} · {total > 0 ? ((repo.sessions / total) * 100).toFixed(0) : 0}%
@@ -1330,7 +1335,7 @@ const TopicsStory = ({ data, def }: BodyProps) => {
               {topic.share !== undefined ? <span className="w-num w-muted shrink-0">{topic.share.toFixed(0)}%</span> : null}
             </div>
             {topic.share !== undefined && maxShare > 0 ? (
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[rgba(255,255,255,0.08)]">
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[rgba(var(--w-ink-rgb),0.08)]">
                 <div className="h-full rounded-full bg-[var(--w-accent)]" style={{ width: `${(topic.share / maxShare) * 100}%` }} />
               </div>
             ) : null}
@@ -1453,7 +1458,7 @@ const PortraitStory = ({ data, def }: BodyProps) => {
                   <span className="font-semibold" style={{ fontStretch: "115%" }}>{trait.name}</span>
                   <span className="w-num w-muted">{trait.score}</span>
                 </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[rgba(255,255,255,0.08)]">
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[rgba(var(--w-ink-rgb),0.08)]">
                   <div className="w-trait-bar h-full rounded-full" style={{ width: `${trait.score}%`, ...stagger(5 + i) }} />
                 </div>
               </li>
@@ -1509,7 +1514,7 @@ export const SummaryCard = ({ data }: { data: SharePayload }) => {
       </div>
       <div className="mt-5 flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="w-display w-display-md text-white">
+          <p className="w-display w-display-md text-[color:var(--w-strong)]">
             {copy.lines[0]} <span className="w-italic w-holo-text">{copy.lines[1]}</span>
           </p>
           {card.name ? <p className="w-holo-name mt-2">{card.name}</p> : null}
@@ -1663,8 +1668,8 @@ const StoryNote = ({ author, text }: { author: string; text: string }) => (
   </aside>
 );
 
-const WrappedStories = ({ data, only, onActive, outro, instant, seen, layerRef, repos }: WrappedStoriesProps) => {
-  const defs = useMemo(() => storyDefs(data, only), [data, only]);
+const WrappedStories = ({ data, look, only, onActive, outro, instant, seen, layerRef, repos }: WrappedStoriesProps) => {
+  const defs = useMemo(() => storyDefs(data, look, only), [data, only, look]);
   const handleActive = useCallback((index: number) => onActive?.(index), [onActive]);
   return (
     <>
@@ -1674,7 +1679,7 @@ const WrappedStories = ({ data, only, onActive, outro, instant, seen, layerRef, 
           <Story
             key={def.id}
             id={def.id}
-            theme={def.theme}
+            palette={def.palette}
             index={index}
             onActive={handleActive}
             instant={instant}

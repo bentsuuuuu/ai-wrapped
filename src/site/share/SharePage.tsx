@@ -158,7 +158,7 @@ const SharePage = () => {
         <div className="flex flex-col gap-4">
           <p className="w-display w-display-sm">{t("share.outroTitle")}</p>
           <p className="w-muted">{t("share.outroText")}</p>
-          <div className="mt-2 rounded-[18px] border border-[var(--w-line-strong)] bg-[rgba(12,11,16,0.7)] px-4 py-3 font-mono text-sm">
+          <div className="mt-2 rounded-[calc(18px*var(--w-radius-scale))] border border-[var(--w-line-strong)] bg-[rgba(var(--w-scrim-rgb),0.7)] px-4 py-3 font-mono text-sm">
             <span className="text-[var(--w-text-3)]">$ </span>npx ai-wrapped@latest
           </div>
           <a className="w-pill w-pill-solid h-12 justify-center" href="/">
