@@ -58,6 +58,8 @@ These go beyond what was agreed in the design rounds. The owner chose the left c
 | E | Themed shares made from the local app use the server's OG card as preview instead of uploading a canvas JPEG | Theme both renderers and keep them in step |
 | F | No picker in the downloaded HTML file. It keeps the theme it was saved with | Add one; the choice would be lost when the file is closed |
 
+Note on D (2026-12-25): the original Zen Maru Gothic and Fredoka fonts have almost no Latin Extended letters (no ğ ş ż ő; Fredoka has ł and ž). Geist and IBM Plex Sans have them. Missing letters fall back to Archivo, one by one on the page. In the OG card a string with a missing letter uses the AW font as a whole.
+
 ---
 
 # PR 1: theme layer, no visual change
@@ -736,7 +738,7 @@ const LATIN = /^[\u0000-\u024f\u1e00-\u1eff\u02bb-\u02dc\u2000-\u206f\u20ac\u212
 const face = (text: string, themed: Face, classic: Face): Face => (LATIN.test(text) ? themed : classic);
 ```
 
-Take the range from the subset command, not from this snippet, and test that each shipped font has a glyph for each character in it.
+Take the characters from each shipped font file, not from this snippet: they differ per font (see the note on decision D). Test that each font has a glyph for every character the check lets through. A Turkish name therefore uses the Theme's font only in Bentsu.
 
 **Step 4: Widths.** `wideWidth`, `typeWidth` and `rarityWidth` are tuned to AW Wide. For themed looks measure with resvg, as `measureTitle` already does.
 
@@ -744,7 +746,7 @@ Take the range from the subset command, not from this snippet, and test that eac
 
 - The Classic snapshot from Task 1.2 is unchanged.
 - Each of the 6 looks renders a PNG 1200 px wide.
-- For each look, a card with a Russian, a Japanese and a Turkish name: rendering with the name and with an empty name gives different bytes, so the name was drawn. For Turkish, also assert that the SVG names the Theme's family, so page and card agree. If the AW fonts lack Japanese today, assert the same result as Classic instead.
+- For each look, a card with a Russian, a Japanese and a Turkish name: rendering with the name and with an empty name gives different bytes, so the name was drawn. For Turkish, also assert that the SVG names IBM Plex Sans in Bentsu and the AW font in BenSiriZ and PigRabb. If the AW fonts lack Japanese today, assert the same result as Classic instead.
 - No text runs past the card edge for the longest type and rarity labels.
 
 **Step 6: Local app.** In `runShare`, skip the JPEG when the look is not Classic (`image` stays undefined). The server then renders `/og/<id>.png`. The "save image" action still uses the canvas.
