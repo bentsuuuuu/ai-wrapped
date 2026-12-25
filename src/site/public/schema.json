@@ -134,6 +134,24 @@
       "pattern": "^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$",
       "description": "Language of the wrapped and your text (BCP 47: en, ru, pt-BR …)."
     },
+    "theme": {
+      "type": "string",
+      "enum": [
+        "classic",
+        "bensiriz",
+        "bentsu",
+        "pigrabb"
+      ],
+      "description": "Look of the wrapped. Defaults to classic."
+    },
+    "variant": {
+      "type": "string",
+      "enum": [
+        "light",
+        "dark"
+      ],
+      "description": "Light or dark rendering of the theme. Defaults to light; classic is dark only."
+    },
     "author": {
       "type": "string",
       "maxLength": 40,

@@ -127,3 +127,33 @@ describe("import links", () => {
     expect(await readImportFragment("#something-else")).toBeNull();
   });
 });
+
+describe("theme in the input", () => {
+  const input = { usage: { conversations: 3 } };
+
+  test("a known theme reaches the payload without warnings", () => {
+    const result = convertInput({ ...input, theme: "pigrabb", variant: "dark" }, NOW);
+    expect(result.payload).toMatchObject({ theme: "pigrabb", variant: "dark" });
+    expect(result.warnings.filter((w) => /^(theme|variant):/.test(w))).toEqual([]);
+    expect(convertInput({ ...input, theme: "classic", variant: "dark" }, NOW).warnings.filter((w) => /^(theme|variant):/.test(w))).toEqual([]);
+  });
+
+  test("a bad theme or variant warns, renders Classic and still converts", () => {
+    for (const [fields, field] of [
+      [{ theme: "nope" }, "theme:"],
+      [{ theme: { toString: 1, valueOf: 1 } }, "theme:"],
+      [{ theme: "x".repeat(10_000), variant: "dark" }, "theme:"],
+      [{ theme: "bentsu", variant: "sepia" }, "variant:"],
+      [{ theme: "classic", variant: "light" }, "variant:"],
+      [{ variant: "light" }, "variant:"],
+    ] as const) {
+      const { payload, warnings } = convertInput({ ...input, ...fields }, NOW);
+      expect(payload).toBeTruthy();
+      expect("theme" in payload! || "variant" in payload!).toBe(false);
+      const about = warnings.filter((w) => /^(theme|variant):/.test(w));
+      expect(about).toHaveLength(1);
+      expect(about[0]).toStartWith(field);
+      expect(about[0]!.length).toBeLessThan(150);
+    }
+  });
+});

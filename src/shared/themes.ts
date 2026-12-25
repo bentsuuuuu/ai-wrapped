@@ -1,5 +1,7 @@
 // Theme x Variant as plain sRGB data. Shaders, canvas and the server's SVG
 // card can't read CSS variables, so this module is the source for all of them.
+import { LOOKS } from "./themes.generated";
+
 export const THEME_IDS = ["classic", "bensiriz", "bentsu", "pigrabb"] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 export type Variant = "light" | "dark";
@@ -80,4 +82,10 @@ export const CLASSIC: Look = {
   },
 };
 
-export const lookOf = (_theme: unknown, _variant: unknown): Look => CLASSIC;
+/** The look for a theme and variant from any source; anything unknown is Classic. */
+export const lookOf = (theme: unknown, variant: unknown): Look =>
+  LOOKS.find((look) => look.theme === theme && look.variant === (variant ?? "light")) ?? CLASSIC;
+
+/** What goes into a payload: nothing for Classic, so old and new payloads match. */
+export const lookFields = (look: Look): { theme?: ThemeId; variant?: Variant } =>
+  look === CLASSIC ? {} : { theme: look.theme, variant: look.variant };

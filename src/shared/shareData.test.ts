@@ -6,6 +6,7 @@ import {
   decodeShareSummaryData,
   encodeShareData,
   encodeShareSummaryData,
+  sanitizeSharePayload,
   toShareSummaryPayload,
   type ShareSummaryPayload,
 } from "./shareData";
@@ -227,5 +228,46 @@ describe("share data codec", () => {
   test("returns null for malformed summary payload shapes", () => {
     const malformedSummary = encodeShareSummaryData({ v: 1 } as ShareSummaryPayload);
     expect(decodeShareSummaryData(malformedSummary)).toBeNull();
+  });
+});
+
+describe("theme in the payload", () => {
+  test("theme and variant survive a round trip", () => {
+    const back = decodeShareData(encodeShareData({ ...payloadFixture, theme: "bentsu", variant: "dark" }))!;
+    expect([back.theme, back.variant]).toEqual(["bentsu", "dark"]);
+  });
+
+  test("theme alone is light", () => {
+    expect(decodeShareData(encodeShareData({ ...payloadFixture, theme: "bentsu" }))).toMatchObject({ theme: "bentsu", variant: "light" });
+  });
+
+  test("bad or Classic themes leave no trace in the payload", () => {
+    const clean = encodeShareData(decodeShareData(encodeShareData(payloadFixture))!);
+    const bad = [
+      { theme: "classic" },
+      { theme: "classic", variant: "dark" },
+      { theme: "nope", variant: "dark" },
+      { theme: "bentsu", variant: "sepia" },
+      { theme: "<script>" },
+      { theme: "BENTSU" },
+      { theme: ["bentsu"], variant: "dark" },
+      { theme: { toString: "bentsu" }, variant: { a: 1 } },
+      { theme: "__proto__" },
+      { theme: null, variant: null },
+      { variant: "dark" },
+    ];
+    for (const fields of bad) {
+      const raw = { ...payloadFixture, ...fields };
+      for (const back of [decodeShareData(compressToEncodedURIComponent(JSON.stringify(raw))), sanitizeSharePayload(raw)]) {
+        expect("theme" in back! || "variant" in back!).toBe(false);
+        expect(encodeShareData(back!)).toBe(clean);
+      }
+    }
+  });
+
+  test("a theme cannot come in through __proto__", () => {
+    const raw = JSON.stringify(payloadFixture).replace("{", '{"__proto__":{"theme":"<script>"},');
+    const back = decodeShareData(compressToEncodedURIComponent(raw))!;
+    expect(back.theme).toBeUndefined();
   });
 });

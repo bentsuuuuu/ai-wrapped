@@ -3,6 +3,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { compressToEncodedURIComponent } from "lz-string";
+import { decodeShareData } from "../src/shared/shareData";
+import { convertInput } from "../src/shared/wrappedInput";
 
 // Runs the real server against a temp database. Needs the site build
 // (dist-site) for page templates; `bun run build:web` makes it.
@@ -45,6 +48,25 @@ beforeAll(async () => {
 afterAll(() => server.stop());
 
 describe("share API", () => {
+  test("only known theme ids are stored, from the input format and from an encoded payload", async () => {
+    const own = { ...wrapped, usage: { conversations: 99 } };
+    // Raw JSON, so nothing on this side cleans the fields first.
+    const encoded = (fields: object) => ({ payload: compressToEncodedURIComponent(JSON.stringify({ ...convertInput(own).payload, ...fields })) });
+    const stored = async (body: unknown) => {
+      const { id } = (await (await post(server, body)).json()) as { id: string };
+      return { id, data: decodeShareData(((await (await fetch(`${server.origin}/api/share/${id}`)).json()) as { payload: string }).payload)! };
+    };
+    const good = { theme: "bentsu", variant: "dark" };
+    const bad = { theme: '"><script>alert(1)</script>', variant: "dark" };
+    for (const send of [(fields: object) => ({ wrapped: { ...own, ...fields } }), encoded]) {
+      expect((await stored(send(good))).data).toMatchObject(good);
+      const plain = await stored(send({}));
+      // Same digest as without a theme, so the same share.
+      expect((await stored(send(bad))).id).toBe(plain.id);
+      expect("theme" in plain.data || "variant" in plain.data).toBe(false);
+    }
+  });
+
   test("publish from the input format, read it back, delete it", async () => {
     const created = await post(server, { wrapped });
     expect(created.status).toBe(201);

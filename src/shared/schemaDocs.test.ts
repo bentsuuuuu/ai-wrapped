@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import Ajv2020 from "ajv/dist/2020";
+import { THEME_IDS } from "./themes";
 import { convertInput } from "./wrappedInput";
 
 // schema.json, the examples and the JSON in agents.md must agree with the
@@ -41,6 +42,12 @@ describe("schema.json", () => {
     expect(validate({ activity: { monthly: [{ month: "2026-13" }] } })).toBe(false);
     expect(validate({ slides: { nope: "x" } })).toBe(false);
     expect(validate({ aiw: 2 })).toBe(false);
+  });
+
+  test("lists the themes the converter knows", () => {
+    expect(schema.properties.theme.enum).toEqual([...THEME_IDS]);
+    expect(schema.properties.variant.enum).toEqual(["light", "dark"]);
+    expect(validate({ theme: "nope" })).toBe(false);
   });
 
   test("OpenAPI spec is valid JSON with the share paths", async () => {
