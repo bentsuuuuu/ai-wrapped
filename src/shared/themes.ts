@@ -95,9 +95,12 @@ const BACKDROP_DIM: Partial<Record<`${ThemeId}-${Variant}`, Partial<Record<Scene
   "pigrabb-dark": { "sliced-waves": 0.95, prism: 0.8 },
 };
 
+/** Backdrops of thin lines or small dots, which almost vanish at a Look's own intensity. */
+const BACKDROP_MIN: Partial<Record<SceneBackground, number>> = { galaxy: 1, "letter-glitch": 1, "light-tunnel": 0.7 };
+
 /** How strongly a backdrop shows over the base. */
 export const backdropIntensity = (look: Look, background: SceneBackground): number =>
-  look.intensity * (BACKDROP_DIM[`${look.theme}-${look.variant}`]?.[background] ?? 1);
+  Math.max(look.intensity, BACKDROP_MIN[background] ?? 0) * (BACKDROP_DIM[`${look.theme}-${look.variant}`]?.[background] ?? 1);
 
 /** The look for a theme and variant from any source; anything unknown is Classic. */
 export const lookOf = (theme: unknown, variant: unknown): Look =>
