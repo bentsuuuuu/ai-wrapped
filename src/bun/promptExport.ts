@@ -3,7 +3,7 @@
 // style (the "portrait" slide). Only with the user's explicit consent; nothing
 // here uploads anything. Likely secrets are masked; long prompts are cut.
 
-import type { WrappedRange } from "../shared/buildPayload";
+import { isoDay, resolveDateRange, type WrappedRange } from "../shared/buildPayload";
 import { discoverAll } from "./discovery";
 import { parseFile } from "./parsers";
 import { promptText, promptWordCount } from "./promptWords";
@@ -21,13 +21,12 @@ const SECRET =
 /** Masks API keys, tokens and other long opaque strings. */
 export const maskSecrets = (text: string): string => text.replace(SECRET, "[hidden]");
 
-const rangeBounds = (range: WrappedRange, now = new Date()): [number, number] => {
-  if (range.startsWith("year:")) {
-    const year = Number(range.slice(5));
-    return [Date.UTC(year, 0, 1), Date.UTC(year + 1, 0, 1)];
-  }
-  const days = { last7: 7, last30: 30, last90: 90, last365: 365 }[range as "last7"] ?? 365;
-  return [now.getTime() - days * 86_400_000, now.getTime() + 86_400_000];
+/** The first moment of the range and the first after it, by the same local days as the stats. */
+export const rangeBounds = (range: WrappedRange, now = new Date()): [number, number] => {
+  const { dateFrom, dateTo } = resolveDateRange(range, now);
+  const end = new Date(`${dateTo}T00:00:00`);
+  end.setDate(end.getDate() + 1);
+  return [new Date(`${dateFrom}T00:00:00`).getTime(), end.getTime()];
 };
 
 /** Evenly spread picks across the period (keeps the order). */
@@ -63,7 +62,7 @@ export const collectPrompts = async (
         const text = promptText(event.text);
         if (!text) continue;
         const masked = maskSecrets(text);
-        all.push({ at, date: event.timestamp.slice(0, 10), agent: session.source, words, text: masked.length > maxChars ? `${masked.slice(0, maxChars - 1)}…` : masked });
+        all.push({ at, date: isoDay(new Date(at)), agent: session.source, words, text: masked.length > maxChars ? `${masked.slice(0, maxChars - 1)}…` : masked });
       }
     }
   }

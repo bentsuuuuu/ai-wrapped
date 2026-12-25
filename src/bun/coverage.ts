@@ -4,6 +4,7 @@
 // gaps so the wrapped and the agent digest can say what period is covered.
 
 import { join } from "node:path";
+import { isoDay } from "../shared/buildPayload";
 import type { LogGap, SharePayload } from "../shared/shareData";
 
 const CLAUDE_DEFAULT_RETENTION_DAYS = 30;
@@ -22,8 +23,6 @@ export const claudeRetentionDays = async (): Promise<number> => {
   }
   return CLAUDE_DEFAULT_RETENTION_DAYS;
 };
-
-const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
 /** Agents whose logs don't reach back to the start of the range. */
 export const findLogGaps = async (

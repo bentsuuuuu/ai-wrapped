@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { EMPTY_TOKEN_USAGE, SESSION_SOURCES, type DailyAggregate, type DashboardSummary } from "./schema";
-import { buildSharePayload, codingStatus, isWrappedRange, modelKeys, resolveDateRange } from "./buildPayload";
+import { buildSharePayload, codingStatus, isoDay, isWrappedRange, modelKeys, resolveDateRange } from "./buildPayload";
+import { rangeBounds } from "../bun/promptExport";
 import { decodeShareData, encodeShareData, hideRepoNames, maskRepoName, sanitizeCloud, sanitizeNotes } from "./shareData";
 
 const tokens = (input: number) => ({ ...EMPTY_TOKEN_USAGE, inputTokens: input });
@@ -57,6 +58,20 @@ test("builds totals, streak and weekday stats", () => {
   expect(payload.agentBreakdown.map((a) => a.source)).toEqual(["claude"]);
   expect(payload.dailyAgentCostsByDate["2026-01-03"]?.claude).toBe(2);
   expect(payload.dailyModelCostsByDate["2026-01-03"]?.b).toBe(2);
+});
+
+test("a day without sessions ends the streak, unless it is today", () => {
+  const daysAgo = (n: number) => {
+    const date = new Date();
+    date.setDate(date.getDate() - n);
+    return isoDay(date);
+  };
+  const streakAt = (dateTo: string, days: string[]) =>
+    buildSharePayload({ range: "last30", dateFrom: daysAgo(20), dateTo, summary: summary(), timeline: days.map((day) => row(day, 1, 1, 1)), timelineBySource: [], timelineByModel: [] }).currentStreakDays;
+  expect(streakAt(daysAgo(0), [daysAgo(2), daysAgo(1)])).toBe(2);
+  expect(streakAt(daysAgo(0), [daysAgo(1), daysAgo(0)])).toBe(2);
+  expect(streakAt(daysAgo(0), [daysAgo(3), daysAgo(2)])).toBe(0);
+  expect(streakAt(daysAgo(5), [daysAgo(7), daysAgo(6)])).toBe(0);
 });
 
 test("model keys are unique and non-empty", () => {
@@ -163,4 +178,23 @@ test("cloud usage is reduced to clean totals", () => {
   });
   const decoded = decodeShareData(encodeShareData({ ...payload, cloud: [{ label: "ChatGPT", kind: "chat", tokens: 10 }] }));
   expect(decoded?.cloud).toEqual([{ label: "ChatGPT", kind: "chat", tokens: 10 }]);
+});
+
+test("ranges use local days, also when the UTC day is another one", () => {
+  const zone = process.env.TZ;
+  try {
+    for (const [tz, at, today, from] of [
+      ["Asia/Bangkok", "2026-12-25T18:00:00Z", "2026-12-26", "2026-12-20"],
+      ["America/New_York", "2026-12-26T02:00:00Z", "2026-12-25", "2026-12-19"],
+    ] as const) {
+      process.env.TZ = tz;
+      expect(resolveDateRange("year:2026", new Date(at))).toEqual({ dateFrom: "2026-01-01", dateTo: today });
+      expect(resolveDateRange("last7", new Date(at))).toEqual({ dateFrom: from, dateTo: today });
+      const [start, end] = rangeBounds("last7", new Date(at));
+      expect([isoDay(new Date(start)), isoDay(new Date(end - 1)), isoDay(new Date(start - 1)) < from]).toEqual([from, today, true]);
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
 });

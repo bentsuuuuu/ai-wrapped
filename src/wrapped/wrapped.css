@@ -1804,6 +1804,9 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
     gap: 0.4rem;
     padding-left: 0.6rem;
   }
+  .w-topbar-inner .w-pill:not(.w-autoplay, .w-sound, .w-theme-button) {
+    padding: 0 0.7rem;
+  }
   /* The bar is already full: the theme button hangs under the progress line. */
   .w-theme-picker {
     position: absolute;
@@ -1828,6 +1831,15 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   /* Headline flip tiles shrink so long numbers stay on one line. */
   .w-display .w-fancy-num .split-flap-text {
     --split-flap-font-size: 0.62em !important;
+  }
+}
+
+
+/* The import page's Edit and Publish, in languages with long words. */
+@media (max-width: 380px) {
+  .w-topbar-inner .w-pill:not(.w-autoplay, .w-sound, .w-theme-button) {
+    padding: 0 0.45rem;
+    font-size: 0.72rem;
   }
 }
 

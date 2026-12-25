@@ -10,6 +10,7 @@
 //     preview image and the saved HTML file; an earlier link keeps its theme, and
 //     nobody who opens a link or a file gets a picker. Every link made on the page
 //     keeps its delete button, and a pick survives Edit and Preview.
+//  4. Without WebGL the last story, which is all backdrop, still shows its text.
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -115,6 +116,17 @@ try {
   await page.getByRole("button", { name: "Delete link" }).click();
   await page.waitForTimeout(1000);
   check("delete removes the link", (await fetch(`${origin}/api/share/${id}`)).status === 404);
+  // German has the longest words on the bar's buttons.
+  const german = await phone.newPage();
+  await german.goto((await compressedImportLink({ ...input, lang: "de" }, origin)).replace("https://ai-wrapped.com", origin));
+  await german.waitForSelector(".w-gate", { timeout: 20_000 });
+  for (const width of [390, 360]) {
+    await german.setViewportSize({ width, height: 800 });
+    const over = await german.locator(".w-topbar-inner").evaluate(
+      (bar) => Math.max(...[...bar.querySelectorAll("button, select")].map((n) => n.getBoundingClientRect().right)) - bar.getBoundingClientRect().right,
+    );
+    check(`the top bar's buttons stay inside it (${width}px, German)`, over <= 0, `${over.toFixed(1)}px`);
+  }
   check("no page errors (phone)", errors.length === 0, errors.join(" | "));
   await phone.close();
 
@@ -280,6 +292,24 @@ try {
   check("a link that is already gone leaves the list, and its token too", JSON.stringify(await tokens()) === JSON.stringify([idOf(first)]));
   check("no page errors (theme picker)", makerErrors.length === 0, makerErrors.join(" | "));
   await desktop.close();
+
+  /* ---------- 4. no WebGL ---------- */
+  const flat = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await flat.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...args: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+      return String(args[0]).startsWith("webgl") ? null : getContext.apply(this, args);
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  const plain = await flat.newPage();
+  const plainErrors: string[] = [];
+  plain.on("pageerror", (error) => plainErrors.push(error.message));
+  await plain.goto(link);
+  await plain.locator(".w-gate .w-gate-quiet").click();
+  await plain.keyboard.press("End");
+  check("the last story shows without WebGL", (await waitActive(plain, stories - 1)) && (await plain.locator("body").innerText()).trim().length > 0);
+  check("no page errors (no WebGL)", plainErrors.length === 0, plainErrors.join(" | "));
+  await flat.close();
 } catch (error) {
   check("e2e run", false, error instanceof Error ? error.message : String(error));
 } finally {
