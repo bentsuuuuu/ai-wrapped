@@ -203,18 +203,14 @@ Bun.plugin({ name: "count", setup: (build) => void build.onLoad({ filter: /lz-st
     }
   }, 30_000);
 
-  test("a returned share keeps its look, and gets one if older code stored it without", async () => {
+  test("a returned share keeps its look, and only ids from the list have an effect", async () => {
     const { id } = await publish(server, { wrapped: themed });
     const db = open(server);
     const look = () => db.query("SELECT look FROM shares WHERE id = ?").get(id) as { look: string | null };
     try {
       expect(await publish(server, { wrapped: themed })).toMatchObject({ id, existing: true });
       expect(look()).toEqual({ look: "bentsu-dark" });
-      db.run("UPDATE shares SET look = NULL WHERE id = ?", [id]);
-      expect(await publish(server, { wrapped: themed })).toMatchObject({ id, existing: true });
-      expect(look()).toEqual({ look: "bentsu-dark" });
       expect(await pageOf(server, id)).toContain(base);
-      // Only ids from the list have an effect.
       db.run("UPDATE shares SET look = ? WHERE id = ?", ['"><script>x</script>', id]);
       const page = await pageOf(server, id);
       expect(page).not.toContain("<script>x</script>");

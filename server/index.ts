@@ -67,7 +67,6 @@ const purge = () => purgeExpired.run({ now: Date.now() });
 purge();
 setInterval(purge, 3_600_000).unref();
 const setImage = db.prepare("UPDATE shares SET image = $image WHERE id = $id");
-const setLook = db.prepare("UPDATE shares SET look = $look WHERE id = $id AND look IS NOT $look");
 const findShare = db.prepare<
   { payload: string; title: string; description: string; look: string | null; has_image: number },
   { id: string }
@@ -284,8 +283,6 @@ const createShare = async (req: Request, server: Bun.Server<unknown>) => {
     const existing = findByDigest.get({ digest });
     if (existing) {
       if (!existing.has_image && image) setImage.run({ id: existing.id, image });
-      // An older version of this server stores a theme without its look.
-      setLook.run({ id: existing.id, look });
       return json({ id: existing.id, url: `${PUBLIC_ORIGIN}/s/${existing.id}`, existing: true, expiresAt: null, ...(warnings.length ? { warnings } : {}) });
     }
   }
