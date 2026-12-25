@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { SceneBackground } from "@shared/shareData";
-import { CLASSIC, type Look } from "@shared/themes";
+import { CLASSIC, type Look, type Variant } from "@shared/themes";
 import { runSceneShader, type SceneShaderId } from "./sceneShader";
 import { STORY_PALETTES } from "./palettes";
 
@@ -31,12 +31,13 @@ const DarkVeil = lazy(() => import("./rb/DarkVeil"));
 const ShaderScene = ({ id, palette, look, radius }: { id: SceneShaderId; palette: ScenePalette; look: Look; radius?: number }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const key = palette.colors.join();
+  const light = look.variant === "light";
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    return runSceneShader(canvas, id, { colors: palette.colors, base: look.base, radius }) ?? undefined;
+    return runSceneShader(canvas, id, { colors: palette.colors, base: look.base, light, matte: look !== CLASSIC, radius }) ?? undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, key, look.base, radius]);
+  }, [id, key, look, radius]);
   return <canvas ref={ref} className="absolute inset-0 block h-full w-full" />;
 };
 
@@ -52,30 +53,34 @@ export type SceneCenter = [x: number, y: number];
 
 const render = (id: SceneBackground, p: ScenePalette, look: Look, center?: SceneCenter): ReactNode => {
   const [c0, c1, c2, c3] = p.colors;
+  const lightMode = look.variant === "light";
+  // Thin marks on paper: the pale palette colours would turn grey or vanish there.
+  const mark = (color: string) => (lightMode ? p.accent : color);
   switch (id) {
     case "strands":
-      return <Strands colors={[c0, c1, p.accent, c3, c2]} speed={0.75} />;
+      return <Strands colors={[c0, c1, p.accent, c3, c2]} speed={0.75} lightMode={lightMode} />;
     case "heatwave":
-      return <Heatwave colors={[c0, c2, c1, c3, p.accent]} backgroundColor={look.base} />;
+      return <Heatwave colors={[c0, c2, c1, c3, p.accent]} backgroundColor={look.base} grain={lightMode ? 0.08 : undefined} />;
     case "light-tunnel":
       return (
         <LightTunnel
-          cableColor={c2}
-          pulseColor={c3}
+          cableColor={mark(c2)}
+          pulseColor={mark(c3)}
           tunnelColor={c0}
           centerX={center?.[0] ?? 0}
           centerY={center?.[1] ?? 0}
           // A gentle sway only: a strong bend moves the vanishing point off the focal logo.
           bend={0.08}
           mouseStrength={0.05}
+          lightMode={lightMode}
         />
       );
     case "side-rays":
-      return <SideRays rayColor1={c1} rayColor2={c0} />;
+      return <SideRays rayColor1={c1} rayColor2={c0} lightMode={lightMode} />;
     case "sliced-waves":
-      return <SlicedWaves color1={c0} color2={c1} color3={c2} />;
+      return <SlicedWaves color1={c0} color2={c1} color3={c2} lightMode={lightMode} brightness={look === CLASSIC || lightMode ? undefined : 0.85} />;
     case "line-spiral":
-      return <LineSpiral colors={[c3, c2, c0]} />;
+      return <LineSpiral colors={lightMode ? [p.accent] : [c3, c2, c0]} lightMode={lightMode} />;
     case "halo":
       return <ShaderScene id="halo" palette={p} look={look} radius={0.2} />;
     case "lanes":
@@ -84,38 +89,46 @@ const render = (id: SceneBackground, p: ScenePalette, look: Look, center?: Scene
       return <Blueprint palette={p} />;
     // Clicks and taps move between stories, so click effects stay off.
     case "letter-glitch":
-      return <LetterGlitch glitchColors={[c0, c1, c2, p.accent]} baseColor={c3} backgroundColor={look.base} clickEffect="none" centerFade={0.35} />;
+      return <LetterGlitch glitchColors={[c0, c1, c2, p.accent]} baseColor={mark(c3)} backgroundColor={look.base} clickEffect="none" centerFade={0.35} lightMode={lightMode} />;
     case "faulty-terminal":
-      return <FaultyTerminal tint={p.accent} glyphs="characters" scale={1.4} brightness={0.7} clickEffect="none" />;
+      return <FaultyTerminal tint={p.accent} glyphs="characters" scale={1.4} brightness={0.7} clickEffect="none" lightMode={lightMode} />;
     case "threads":
-      return <Threads color={c3} accentColor={c1} amplitude={1.2} />;
+      return <Threads color={c3} accentColor={c1} amplitude={1.2} brightness={lightMode ? 2 : undefined} />;
     case "iridescence":
-      return <Iridescence color={c2} brightness={0.9} clickSwirl={false} />;
+      return <Iridescence color={c2} brightness={lightMode ? 1.35 : 0.9} contrast={lightMode ? 0.6 : undefined} clickSwirl={false} />;
     case "aurora":
-      return <Aurora colorStops={[c0, c1, c2]} amplitude={1.1} />;
+      return <Aurora colorStops={[c0, c1, c2]} amplitude={1.1} lightMode={lightMode} />;
     case "plasma":
-      return <Plasma color={c0} brightness={0.9} />;
+      return <Plasma color={c0} brightness={0.9} lightMode={lightMode} />;
     case "prism":
-      return <Prism colors={[c0, c1, c2, c3]} animationType="rotate" glow={1} />;
+      return <Prism colors={[c0, c1, c2, c3]} animationType="rotate" glow={1} lightMode={lightMode} />;
     case "galaxy":
-      return <Galaxy starColors={[c3, c1, p.accent]} backgroundColor={look.base} clickWarp={false} />;
+      return <Galaxy starColors={lightMode ? [p.accent] : [c3, c1, p.accent]} backgroundColor={look.base} clickWarp={false} lightMode={lightMode} />;
     case "dark-veil":
-      return <DarkVeil color={c0} />;
+      return <DarkVeil color={c0} lightMode={lightMode} />;
   }
 };
 
 /** One story's full-bleed background. */
 export const SceneBackdrop = ({ id, palette, look, center }: { id: SceneBackground; palette: ScenePalette; look: Look; center?: SceneCenter }) => (
   <div className="absolute inset-0" style={{ background: look.base }}>
-    <Suspense fallback={null}>{render(id, palette, look, center)}</Suspense>
+    {look === CLASSIC ? (
+      <Suspense fallback={null}>{render(id, palette, look, center)}</Suspense>
+    ) : (
+      // The strength the contrast gate checked. Not on .w-scene, whose opacity deck transitions animate.
+      <div className="w-scene-ink absolute inset-0" style={{ opacity: look.intensity }}>
+        <Suspense fallback={null}>{render(id, palette, look, center)}</Suspense>
+      </div>
+    )}
   </div>
 );
 
 /** The glass ball from the summary story (sized by its parent). */
-export const CrystalBall = ({ color }: { color: string }) => (
+export const CrystalBall = ({ color, theme }: { color: string; theme: Variant }) => (
   <Suspense fallback={null}>
     <CrystalizedBall
       color={color}
+      theme={theme}
       haze={0.6}
       flares={0.05}
       fill={0}

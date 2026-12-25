@@ -120,7 +120,7 @@ body {
   font-family: var(--w-font-display);
   font-stretch: 125%;
   font-weight: var(--w-display-weight, 800);
-  letter-spacing: -0.035em;
+  letter-spacing: var(--w-tracking, -0.035em);
   line-height: 0.92;
   margin: 0;
 }
@@ -139,7 +139,7 @@ body {
 
 .w-display-sm {
   font-size: calc(clamp(1.25rem, 2.2vw, 1.75rem) * var(--w-display-scale));
-  letter-spacing: -0.02em;
+  letter-spacing: var(--w-tracking, -0.02em);
   line-height: 1;
 }
 
@@ -290,7 +290,7 @@ html.w-snap-soft {
   font-stretch: 125%;
   font-weight: var(--w-display-weight, 800);
   font-size: clamp(1.6rem, 2.8vw, 2.4rem);
-  letter-spacing: -0.03em;
+  letter-spacing: var(--w-tracking, -0.03em);
   line-height: 1;
   color: var(--w-text);
 }
@@ -339,7 +339,7 @@ html.w-snap-soft {
   font-stretch: 125%;
   font-weight: 800;
   font-size: clamp(1.15rem, 2.4vw, 1.9rem);
-  letter-spacing: -0.025em;
+  letter-spacing: var(--w-tracking, -0.025em);
   line-height: 1.05;
   color: var(--w-accent);
 }
@@ -591,7 +591,7 @@ html.w-snap-soft {
   font-stretch: 125%;
   font-weight: var(--w-display-weight, 800);
   font-size: 0.95rem;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--w-tracking, -0.02em);
   color: var(--w-text);
   text-decoration: none;
   white-space: nowrap;
@@ -1282,6 +1282,7 @@ html.w-deck-lock body {
   z-index: 101;
   pointer-events: none;
   background: var(--w-texture, none);
+  mix-blend-mode: var(--w-texture-blend, normal);
 }
 
 /* The summary's glass ball sits inside the halo's dark disc. */
@@ -2029,6 +2030,11 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   50% {
     background-position: 0% 0;
   }
+}
+/* Screen can only lighten, so on light paper the sheen is a faint wash of ink. */
+[data-variant="light"] .w-holo-sheen {
+  mix-blend-mode: multiply;
+  opacity: 0.5;
 }
 .w-holo-top {
   display: flex;

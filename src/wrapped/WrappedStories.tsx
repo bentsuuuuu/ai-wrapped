@@ -6,6 +6,7 @@ import { CLASSIC, type Look } from "@shared/themes";
 import { codingStatus } from "@shared/buildPayload";
 import { Bars, FloatTip, StackedArea, type AreaPoint, type AreaSeries } from "./charts";
 import { CountUp, SplitText, Story, stagger, useStorySeen } from "./primitives";
+import { trackingOf } from "./look";
 import { STORY_PALETTES, storyPaletteOf, type StoryPalette, type StoryPaletteId } from "./palettes";
 import { BRAND_COLORS, BrandLogo, brandForAgent, brandForModel } from "./brandIcons";
 import { FancyNumber } from "./numbers";
@@ -1149,7 +1150,7 @@ const TechText = lazy(() => import("./rb/TechText"));
 const BotAvatar = lazy(() => import("./BotAvatar"));
 
 /** A repository name drawn as technical lettering (codes when names are hidden). */
-const RepoName = ({ name, font, weight, color, accent, big }: { name: string; font: string; weight: number; color: string; accent: string; big?: boolean }) => {
+const RepoName = ({ name, font, weight, tracking, color, accent, big }: { name: string; font: string; weight: number; tracking?: number; color: string; accent: string; big?: boolean }) => {
   const seen = useStorySeen();
   const fallback = <span className={big ? "w-repo-plain w-repo-plain-big" : "w-repo-plain"}>{name}</span>;
   if (!seen) return fallback;
@@ -1159,6 +1160,7 @@ const RepoName = ({ name, font, weight, color, accent, big }: { name: string; fo
         text={name}
         fontFamily={font}
         fontWeight={weight}
+        letterSpacing={tracking}
         color={color}
         accentColor={accent}
         align="left"
@@ -1183,6 +1185,8 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
   const font = `${def.look.fontDisplay}, system-ui, sans-serif`;
   // Classic's smaller names are one step lighter.
   const smallWeight = def.look === CLASSIC ? 700 : def.look.displayWeight;
+  // Classic keeps the component's own tracking.
+  const tracking = def.look === CLASSIC ? undefined : trackingOf(def.look);
   const hidden = data.reposMasked === true;
   return (
     <>
@@ -1206,7 +1210,7 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
         <article className="w-panel w-reveal-scale w-repo-top" style={stagger(2)}>
           <p className="w-label">{t("repos.first")}</p>
           <div className="w-repo-canvas w-repo-canvas-big">
-            <RepoName key={first.repo} name={first.repo} font={font} weight={def.look.displayWeight} color={color} accent={accent} big />
+            <RepoName key={first.repo} name={first.repo} font={font} weight={def.look.displayWeight} tracking={tracking} color={color} accent={accent} big />
           </div>
           <p className="w-stat-note w-num">
             {tp("n.sessions", first.sessions)} · {t("n.tokens", { n: formatTokens(first.tokens) })} · {formatDuration(first.durationMs)} ·{" "}
@@ -1219,7 +1223,7 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
           <li key={repo.repo} className="w-panel w-panel-tight w-reveal" style={stagger(4 + i)}>
             <span className="w-num w-muted">{i + 2}</span>
             <div className="w-repo-canvas">
-              <RepoName key={repo.repo} name={repo.repo} font={font} weight={smallWeight} color={color} accent={accent} />
+              <RepoName key={repo.repo} name={repo.repo} font={font} weight={smallWeight} tracking={tracking} color={color} accent={accent} />
             </div>
             <span className="w-num w-muted text-sm whitespace-nowrap">
               {tp("n.sessions", repo.sessions)} · {total > 0 ? ((repo.sessions / total) * 100).toFixed(0) : 0}%

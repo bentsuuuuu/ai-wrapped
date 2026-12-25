@@ -73,3 +73,13 @@ test("a themed story sets its own label colour; a Classic one leaves it to the p
     }
   }
 });
+
+test("tracking and grid blending are set for themes only", () => {
+  // Fallbacks in wrapped.css keep Classic's own values.
+  expect(css.slice(css.indexOf(":root {"), css.indexOf("\n}"))).not.toContain("--w-tracking");
+  for (const look of LOOKS) {
+    const vars = lookVars(look);
+    expect(vars["--w-tracking"]).toBe(look.theme === "pigrabb" ? "0.03em" : "-0.01em");
+    expect(vars["--w-texture-blend"] ?? "").toBe(look.texture !== "grid" ? "" : look.variant === "light" ? "darken" : "lighten");
+  }
+});

@@ -4,6 +4,9 @@ import { CLASSIC, type Look } from "@shared/themes";
 
 /** After a Theme's own font: scripts it lacks fall through to today's stack (--w-font in wrapped.css). */
 const FALLBACK_FONTS = '"Archivo Wrapped", "Archivo", "Helvetica Neue", Arial, sans-serif';
+/** Display tracking in em. The defaults in wrapped.css are tuned for wide Archivo; -0.01 is the approved
+ *  artboards' value, and Fredoka's round digits touch each other without extra room. */
+export const trackingOf = (look: Look): number => (look.fontDisplay === "Fredoka" ? 0.03 : -0.01);
 const CLASSIC_GOOD = "#c6e84b";
 const CLASSIC_WARN = "#ff9a85";
 
@@ -60,12 +63,15 @@ export const lookVars = (look: Look): Record<string, string> => {
     "--w-font": `"${look.fontText}", ${FALLBACK_FONTS}`,
     "--w-font-display": `"${look.fontDisplay}", ${FALLBACK_FONTS}`,
     "--w-display-weight": String(look.displayWeight),
+    "--w-tracking": `${trackingOf(look)}em`,
     "--w-display-scale": String(look.displayScale),
     "--w-radius": `${look.radiusPanel}px`,
     "--w-radius-scale": String(look.radiusPanel / 28),
     "--w-radius-pill": `${look.radiusControl}px`,
     "--w-shadow-strength": look.variant === "light" ? "0.35" : "1",
     ...(look.textureValue ? { "--w-texture": look.textureValue } : {}),
+    // Grid lines only show where the backdrop is close to the paper, never as light lines on a dark colour.
+    ...(look.texture === "grid" ? { "--w-texture-blend": look.variant === "light" ? "darken" : "lighten" } : {}),
   };
 };
 

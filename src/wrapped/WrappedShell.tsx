@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SharePayload } from "@shared/shareData";
-import { lookOf } from "@shared/themes";
+import { CLASSIC, lookOf } from "@shared/themes";
 import WrappedStories, { scenePalette, storyDefs, type RepoControls } from "./WrappedStories";
 import { useLook } from "./look";
 import { LogoMark } from "./primitives";
@@ -512,8 +512,8 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
               <>
                 <SceneBackdrop id={def.background} palette={scenePalette(def.palette)} look={look} center={anchors[i]} />
                 {def.id === "outro" && def.background === "halo" ? (
-                  <div className="w-scene-ball">
-                    <CrystalBall color="#5ba1f2" />
+                  <div className="w-scene-ball" style={look === CLASSIC ? undefined : { opacity: look.intensity }}>
+                    <CrystalBall color={look === CLASSIC ? "#5ba1f2" : def.palette.hex[0]} theme={look.variant} />
                   </div>
                 ) : null}
               </>
@@ -528,6 +528,7 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
             secondaryColor={palette.hex[2]}
             quality="medium"
             clickBurst
+            theme={look.variant}
             style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 25 }}
           />
         </Suspense>
