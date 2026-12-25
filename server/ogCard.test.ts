@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { Resvg } from "@resvg/resvg-wasm";
 import { decodeShareData, type SharePayload } from "../src/shared/shareData";
 import type { Look } from "../src/shared/themes";
@@ -6,6 +6,9 @@ import { LOOKS } from "../src/shared/themes.generated";
 import { convertInput } from "../src/shared/wrappedInput";
 import { CHARS, CLASSIC_FILES, fontsFor, THEME_FILES } from "./cardFonts";
 import { cardSvg, renderCard } from "./ogCard";
+
+// The cards take 1 to 2 s each to draw, and several times that on a busy machine.
+setDefaultTimeout(30_000);
 
 const NOW = new Date("2026-01-15T12:00:00Z");
 
@@ -41,6 +44,14 @@ const longest = (name: string, look?: Look): SharePayload => ({
   totalTokens: 2e10,
   hourlyBreakdown: decoded.hourlyBreakdown.map((row) => ({ ...row, tokens: row.hour === 15 ? 9 : 0 })),
   recap: { ...decoded.recap, portrait: undefined, archetype: { name } } as SharePayload["recap"],
+});
+
+test("long date text is cut like the other text", () => {
+  const long = "W".repeat(20_000);
+  const svg = cardSvg({ ...decoded, range: `year:${long}`, dateFrom: long, dateTo: long });
+  expect(svg).toContain(`>${"W".repeat(11)}…</text>`);
+  expect(svg).toContain(`>${"W".repeat(39)}…</text>`);
+  expect(svg).not.toContain("W".repeat(40));
 });
 
 const NAMES = { turkish: "Sabırlı Çağdaş Işık", russian: "Терпеливый Архитектор", japanese: "忍耐強い建築家" };

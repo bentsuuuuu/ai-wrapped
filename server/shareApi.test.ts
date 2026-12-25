@@ -1,10 +1,11 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compressToEncodedURIComponent } from "lz-string";
-import { decodeShareData } from "../src/shared/shareData";
+import { decodeShareData, encodeShareData } from "../src/shared/shareData";
+import { LOOKS } from "../src/shared/themes.generated";
 import { convertInput } from "../src/shared/wrappedInput";
 
 // Runs the real server against a temp database. Needs the site build
@@ -12,10 +13,9 @@ import { convertInput } from "../src/shared/wrappedInput";
 
 type Server = { origin: string; dataDir: string; stop: () => void };
 
-const start = async (env: Record<string, string> = {}): Promise<Server> => {
-  const dataDir = mkdtempSync(join(tmpdir(), "aiw-server-"));
+const start = async (env: Record<string, string> = {}, bunArgs: string[] = [], dataDir = mkdtempSync(join(tmpdir(), "aiw-server-"))): Promise<Server> => {
   const port = 20_000 + Math.floor(Math.random() * 20_000);
-  const proc = Bun.spawn(["bun", join(import.meta.dir, "index.ts")], {
+  const proc = Bun.spawn(["bun", ...bunArgs, join(import.meta.dir, "index.ts")], {
     env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATA_DIR: dataDir, PUBLIC_ORIGIN: `http://127.0.0.1:${port}`, ...env },
     stdout: "ignore",
     stderr: "ignore",
@@ -134,6 +134,9 @@ describe("share API", () => {
       expect(response.status).toBe(200);
       await response.json();
     }
+    for (const name of ["OFL", "OFL-fredoka", "OFL-geist", "OFL-ibm-plex-sans", "OFL-zen-maru-gothic"]) {
+      expect(await (await fetch(`${server.origin}/licenses/${name}.txt`)).text()).toContain("SIL OPEN FONT LICENSE");
+    }
     expect((await fetch(`${server.origin}/import`)).status).toBe(200);
     expect((await fetch(`${server.origin}/wrapped.html`)).status).toBe(200);
   }, 30_000);
@@ -166,3 +169,96 @@ test("only traffic through Cloudflare is served", async () => {
   // Health checks from inside the host carry no forwarding header.
   expect((await fetch(`${server.origin}/healthz`)).status).toBe(200);
 }, 30_000);
+
+describe("the look of a share page", () => {
+  const themed = { ...wrapped, theme: "bentsu", variant: "dark" };
+  const base = `<html style="--w-base:${LOOKS.find((look) => look.theme === "bentsu" && look.variant === "dark")!.base}"`;
+  const pageOf = async (target: Server, id: string) => (await fetch(`${target.origin}/s/${id}`)).text();
+  const publish = async (target: Server, body: unknown) => (await (await post(target, body)).json()) as { id: string; existing?: boolean };
+  const open = (target: Server) => new Database(join(target.dataDir, "shares.sqlite"));
+
+  test("comes from the row: views decode no payload", async () => {
+    // Every decompression in this server adds a byte to the log.
+    const dir = mkdtempSync(join(tmpdir(), "aiw-decode-"));
+    const log = join(dir, "log");
+    writeFileSync(
+      join(dir, "count.ts"),
+      `import lz from ${JSON.stringify(require.resolve("lz-string/libs/lz-string.min.js"))};
+import { appendFileSync } from "node:fs";
+const decompressFromEncodedURIComponent = (text) => (appendFileSync(${JSON.stringify(log)}, "x"), lz.decompressFromEncodedURIComponent(text));
+const exports = { ...lz, decompressFromEncodedURIComponent };
+Bun.plugin({ name: "count", setup: (build) => void build.onLoad({ filter: /lz-string\\.js$/ }, () => ({ loader: "object", exports })) });`,
+    );
+    const counted = await start({}, ["--preload", join(dir, "count.ts")]);
+    const decodes = () => (existsSync(log) ? readFileSync(log).length : 0);
+    try {
+      const { id } = await publish(counted, { payload: encodeShareData(convertInput(themed).payload!) });
+      expect(decodes()).toBe(1); // publishing: the counter works
+      expect(await pageOf(counted, id)).toContain(base);
+      expect((await fetch(`${counted.origin}/demo`)).status).toBe(200);
+      expect(decodes()).toBe(1);
+    } finally {
+      counted.stop();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("a returned share keeps its look, and gets one if older code stored it without", async () => {
+    const { id } = await publish(server, { wrapped: themed });
+    const db = open(server);
+    const look = () => db.query("SELECT look FROM shares WHERE id = ?").get(id) as { look: string | null };
+    try {
+      expect(await publish(server, { wrapped: themed })).toMatchObject({ id, existing: true });
+      expect(look()).toEqual({ look: "bentsu-dark" });
+      db.run("UPDATE shares SET look = NULL WHERE id = ?", [id]);
+      expect(await publish(server, { wrapped: themed })).toMatchObject({ id, existing: true });
+      expect(look()).toEqual({ look: "bentsu-dark" });
+      expect(await pageOf(server, id)).toContain(base);
+      // Only ids from the list have an effect.
+      db.run("UPDATE shares SET look = ? WHERE id = ?", ['"><script>x</script>', id]);
+      const page = await pageOf(server, id);
+      expect(page).not.toContain("<script>x</script>");
+      expect(page).not.toContain("--w-base:");
+      const classic = await publish(server, { wrapped: { ...wrapped, title: "Classic" } });
+      expect(db.query("SELECT look FROM shares WHERE id = ?").get(classic.id)).toEqual({ look: null });
+      expect(await pageOf(server, classic.id)).not.toContain("--w-base:");
+    } finally {
+      db.close();
+    }
+  }, 30_000);
+
+  test("a database from before the column opens, and the older statements still work on it", async () => {
+    // Schema and statements of the release before themes.
+    const dataDir = mkdtempSync(join(tmpdir(), "aiw-old-"));
+    const insert =
+      "INSERT INTO shares (id, digest, payload, image, title, description, created_at, delete_hash, expires_at) VALUES ($id, $digest, $payload, $image, $title, $description, $created, $deleteHash, $expires)";
+    const select = "SELECT payload, title, description, image IS NOT NULL AS has_image FROM shares WHERE id = $id";
+    const row = (id: string) => ({ id, digest: id, payload: encodeShareData(convertInput(wrapped).payload!), image: null, title: `Title ${id}`, description: "", created: 1, deleteHash: "", expires: null });
+    const old = new Database(join(dataDir, "shares.sqlite"), { create: true, strict: true });
+    old.run("PRAGMA journal_mode = WAL");
+    old.run(
+      "CREATE TABLE shares (id TEXT PRIMARY KEY, digest TEXT NOT NULL UNIQUE, payload TEXT NOT NULL, image BLOB, title TEXT NOT NULL, description TEXT NOT NULL, created_at INTEGER NOT NULL, views INTEGER NOT NULL DEFAULT 0, card BLOB, delete_hash TEXT, expires_at INTEGER)",
+    );
+    old.prepare(insert).run(row("before"));
+    old.close();
+
+    const upgraded = await start({}, [], dataDir);
+    try {
+      const page = await pageOf(upgraded, "before");
+      expect(page).toContain("Title before");
+      expect(page).not.toContain("--w-base:");
+      const { id } = await publish(upgraded, { wrapped: themed });
+      expect(await pageOf(upgraded, id)).toContain(base);
+
+      const db = new Database(join(dataDir, "shares.sqlite"), { strict: true });
+      expect(db.query("SELECT look FROM shares WHERE id = 'before'").get()).toEqual({ look: null });
+      db.prepare(insert).run(row("after"));
+      expect(db.query(select).get({ id: "after" })).toMatchObject({ title: "Title after", has_image: 0 });
+      expect(db.query(select).get({ id })).toBeTruthy();
+      db.close();
+      expect(await pageOf(upgraded, "after")).toContain("Title after");
+    } finally {
+      upgraded.stop();
+    }
+  }, 30_000);
+});

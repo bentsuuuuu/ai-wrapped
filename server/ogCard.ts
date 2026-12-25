@@ -105,7 +105,8 @@ export const cardSvg = (data: SharePayload, titleWidth?: number | null, measure?
   const inner = cx + 48;
   const right = cx + cw - 48;
 
-  const [line1, line2] = rangeTitle(data.range);
+  const [start, line2] = rangeTitle(data.range);
+  const line1 = clip(start, 12);
   // Collectible look from the results (see src/shared/cardStyle.ts).
   const card = cardStyle(data);
   const { frame, title, badge, rarity, name: nameInk } = cardColors(data, look);
@@ -167,7 +168,7 @@ export const cardSvg = (data: SharePayload, titleWidth?: number | null, measure?
   if (knows(data, "streak")) side.push(["CURRENT STREAK", `${int(data.currentStreakDays)} ${data.currentStreakDays === 1 ? "day" : "days"}`, undefined]);
   if (side.length < 2 && data.recap?.topics?.[0]) side.push(["TOP TOPIC", data.recap.topics[0].name, undefined]);
   side.splice(2);
-  const dates = `${shortDate(data.dateFrom)} – ${shortDate(data.dateTo)}`.toUpperCase();
+  const dates = clip(`${shortDate(data.dateFrom)} – ${shortDate(data.dateTo)}`.toUpperCase(), 40);
   const label = (x: number, y: number, text: string) =>
     `<text x="${x}" y="${y}" ${font(text, "AW Wide 600", 13, 1.2)} fill="${cardInk(look, 0.5)}">${esc(text)}</text>`;
 
