@@ -139,10 +139,14 @@ describe("theme in the input", () => {
   });
 
   test("a bad theme or variant warns, renders Classic and still converts", () => {
+    // Too deep to serialise.
+    const deep = JSON.parse("[".repeat(200_000) + "]".repeat(200_000)) as unknown;
     for (const [fields, field] of [
       [{ theme: "nope" }, "theme:"],
       [{ theme: { toString: 1, valueOf: 1 } }, "theme:"],
       [{ theme: "x".repeat(10_000), variant: "dark" }, "theme:"],
+      [{ theme: deep }, "theme:"],
+      [{ theme: "bentsu", variant: deep }, "variant:"],
       [{ theme: "bentsu", variant: "sepia" }, "variant:"],
       [{ theme: "classic", variant: "light" }, "variant:"],
       [{ variant: "light" }, "variant:"],

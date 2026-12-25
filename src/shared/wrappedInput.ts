@@ -106,8 +106,8 @@ const str = (value: unknown, max: number): string | undefined => {
   return text ? text.slice(0, max) : undefined;
 };
 
-/** Untrusted input quoted in a warning. */
-const shown = (value: unknown) => JSON.stringify(value).slice(0, 40);
+/** Untrusted input quoted in a warning. Only strings: other values can be too deep to serialise. */
+const shown = (value: unknown) => (typeof value === "string" ? JSON.stringify(value.slice(0, 40)) : typeof value);
 
 const validDay = (value: unknown): string | undefined =>
   typeof value === "string" && DAY.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) ? value : undefined;

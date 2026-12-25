@@ -75,7 +75,7 @@ async function runHeadless(command: string): Promise<boolean> {
       return true;
     }
     if (has("dry-run")) {
-      console.log(JSON.stringify({ notes: withNotes.notes ?? null, recap: withNotes.recap ?? null, stories: headless.storiesFor(withNotes) }, null, 2));
+      console.log(JSON.stringify({ notes: withNotes.notes ?? null, recap: withNotes.recap ?? null, stories: headless.storiesFor(withNotes), theme: withNotes.theme, variant: withNotes.variant }, null, 2));
       return true;
     }
     const days = Number(flag("expires") || 0);
