@@ -182,6 +182,10 @@ body {
 .w-muted {
   color: var(--w-text-2);
 }
+/* Straight on a theme's backdrop only the text colour reaches 4.5:1. Size and weight keep the order. */
+[data-theme] .w-story-inner :is(.w-label, .w-muted):not(.w-panel, .w-panel *, .w-holo-card *) {
+  color: var(--w-text);
+}
 
 /* ---------- story layout ---------- */
 

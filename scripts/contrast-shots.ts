@@ -27,13 +27,13 @@ type Size = keyof typeof VIEWPORTS;
 type Surface = "backdrop" | "panel";
 type Box = [x: number, y: number, width: number, height: number];
 type Boxes = Record<Surface, Box[]>;
+/** `quiet` is the text on the backdrop in the muted or faint colour, which is too weak there. */
+type Found = Boxes & { quiet: string[] };
 type Ink = "text" | "muted" | "faint" | "accent";
-/** The same pairs as the contrast gate. Min 0 is shown, never failed: a few small labels do sit on the backdrop. */
+/** The same pairs as the contrast gate. Muted and faint text may only sit on a panel: textBoxes finds any on the backdrop. */
 const CHECKS: Array<[surface: Surface, ink: Ink, min: number]> = [
   ["backdrop", "text", BODY],
   ["backdrop", "accent", LARGE],
-  ["backdrop", "muted", 0],
-  ["backdrop", "faint", 0],
   ["panel", "text", BODY],
   ["panel", "muted", BODY],
   ["panel", "faint", BODY],
@@ -53,6 +53,7 @@ interface Row {
 const STYLE = `
   html[data-measure] body * { visibility: hidden !important; }
   html[data-measure] .w-scenes, html[data-measure] .w-scenes *, html[data-measure="panel"] #measure-panel { visibility: visible !important; }
+  html[data-measure="empty"] .w-scene * { visibility: hidden !important; }
   #measure-panel { position: fixed; inset: -40px; z-index: 9999; visibility: hidden; border: 0; border-radius: 0; pointer-events: none; }
 `;
 
@@ -99,17 +100,18 @@ const publish = async (origin: string, data: SharePayload): Promise<string> => {
  * other data and other languages fill more of the same block. On a panel when anything between the text
  * and the page paints a background.
  */
-const textBoxes = (page: Page): Promise<Boxes> =>
-  page.evaluate(() => {
-    const boxes: { backdrop: Box[]; panel: Box[] } = { backdrop: [], panel: [] };
+const textBoxes = (page: Page, look: Look): Promise<Found> =>
+  page.evaluate((quietInks) => {
+    const boxes: Found = { backdrop: [], panel: [], quiet: [] };
+    const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
+    const quietColors = quietInks.map(rgb);
     const seen = new Set<Element>();
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (texts.nextNode()) {
-      let block = texts.currentNode.parentElement;
-      if (!texts.currentNode.textContent?.trim() || !block?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const own = texts.currentNode.parentElement;
+      let block = own;
+      if (!texts.currentNode.textContent?.trim() || !own || !block?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       while (block.parentElement && (block instanceof SVGElement || getComputedStyle(block).display.startsWith("inline"))) block = block.parentElement;
-      if (seen.has(block)) continue;
-      seen.add(block);
       const { left, top, right, bottom } = block.getBoundingClientRect();
       const x = Math.max(0, Math.floor(left));
       const y = Math.max(0, Math.floor(top));
@@ -122,10 +124,14 @@ const textBoxes = (page: Page): Promise<Boxes> =>
         const painted = !/^(transparent|rgba\(.*, 0\))$/.test(style.backgroundColor) || (style.backgroundImage !== "none" && style.backgroundClip !== "text");
         if (painted) surface = "panel";
       }
+      const style = getComputedStyle(own);
+      if (surface === "backdrop" && quietColors.includes(own instanceof SVGElement ? style.fill : style.color)) boxes.quiet.push(texts.currentNode.textContent.trim());
+      if (seen.has(block)) continue;
+      seen.add(block);
       boxes[surface].push([x, y, width, height]);
     }
     return boxes;
-  });
+  }, [look.muted, look.faint]);
 
 /** 1st percentile, over the pixels inside the boxes, of the contrast between each ink and the pixel. */
 const percentiles = (decoder: Page, image: Buffer, boxes: Box[], inks: string[]): Promise<number[]> =>
@@ -190,6 +196,7 @@ const measure = async (browser: Browser, origin: string, looks: Look[], only: Re
     return storyDefs(payload, look);
   };
 
+  const quiet = new Set<string>();
   // Any story can have any backdrop, so the text of every story counts for all of them.
   await inParallel(
     cases.flatMap(({ look, size, input, boxes }) =>
@@ -203,15 +210,18 @@ const measure = async (browser: Browser, origin: string, looks: Look[], only: Re
           await start(shot, url);
           for (let i = half; i < count; i += 2) {
             await openStory(shot, i, 2700);
-            const found = await textBoxes(shot.page);
+            const found = await textBoxes(shot.page, look);
             boxes.backdrop.push(...found.backdrop);
             boxes.panel.push(...found.panel);
+            for (const text of found.quiet) quiet.add(`${look.theme}-${look.variant} (${source}, story ${i + 1}, ${size}): "${text}" is muted or faint on the backdrop, needs the text colour`);
           }
           await shot.page.context().close();
         }),
       ),
     ),
   );
+
+  failed.push(...quiet);
 
   // 18 backdrops on 9 stories take 2 pages; moving them along by one story twice gives each its other palettes.
   const jobs = cases.flatMap(({ look, size, name, input, boxes }) => {
@@ -229,20 +239,23 @@ const measure = async (browser: Browser, origin: string, looks: Look[], only: Re
       await page.addStyleTag({ content: STYLE });
       await page.evaluate(() => document.body.append(Object.assign(document.createElement("div"), { id: "measure-panel", className: "w-panel" })));
       const rows: Row[] = [];
-      // Never to the next story: DarkVeil stays empty when it was mounted hidden, as a neighbour.
-      for (const i of [0, 3, 6, 1, 4, 7, 2, 5, 8]) {
-        const background = backgrounds[i];
+      for (const [i, background] of backgrounds.entries()) {
         if (!only.test(background)) continue;
         await openStory(shot, i, 1200);
         await play(page, 3500);
         const { accent, id: palette } = defs[i].palette;
         const inks = { text: look.text, muted: look.muted, faint: look.faint, accent };
+        const shoot = async (value: Surface | "empty") => {
+          await page.evaluate((value) => document.documentElement.setAttribute("data-measure", value), value);
+          return page.screenshot({ animations: "disabled" });
+        };
         const values = CHECKS.map(() => Infinity);
         for (let time = 0; time < TIMES; time += 1) {
           if (time > 0) await play(page, 1500);
           for (const surface of ["backdrop", "panel"] as const) {
-            await page.evaluate((value) => document.documentElement.setAttribute("data-measure", value), surface);
-            const image = await page.screenshot({ animations: "disabled" });
+            const image = await shoot(surface);
+            // A backdrop that draws nothing would pass every check.
+            if (time === 0 && surface === "backdrop" && image.equals(await shoot("empty"))) failed.push(`${name} ${background} (${palette}, ${size}): the backdrop is empty`);
             const checks = CHECKS.flatMap((check, at) => (check[0] === surface ? [{ at, ink: inks[check[1]] }] : []));
             const found = await percentiles(decoder, image, boxes[surface], checks.map(({ ink }) => ink));
             checks.forEach(({ at }, k) => (values[at] = Math.min(values[at], found[k])));
@@ -269,7 +282,7 @@ const measure = async (browser: Browser, origin: string, looks: Look[], only: Re
 
 const report = (rows: Row[]) => {
   for (const look of new Set(rows.map((row) => row.look))) {
-    console.log(`\n### ${look}\n\n| Backdrop | ${CHECKS.map(([surface, ink, min]) => `${ink} on ${surface} (${min || "no limit"})`).join(" | ")} |\n|---|${CHECKS.map(() => "---|").join("")}`);
+    console.log(`\n### ${look}\n\n| Backdrop | ${CHECKS.map(([surface, ink, min]) => `${ink} on ${surface} (${min})`).join(" | ")} |\n|---|${CHECKS.map(() => "---|").join("")}`);
     for (const background of SCENE_BACKGROUNDS) {
       const own = rows.filter((row) => row.look === look && row.background === background);
       if (own.length > 0) console.log(`| ${background} | ${CHECKS.map((_, at) => Math.min(...own.map((row) => row.values[at])).toFixed(2)).join(" | ")} |`);
