@@ -37,7 +37,9 @@ export type WrappedRange = keyof typeof LOOKBACK_DAYS | `year:${number}`;
 export const isWrappedRange = (value: string): value is WrappedRange =>
   value in LOOKBACK_DAYS || /^year:\d{4}$/.test(value);
 
-const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+/** The local calendar day, like the days the stats are kept by. */
+const isoDay = (date: Date) =>
+  [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 
 const daysAgoISO = (daysAgo: number, now = new Date()): string => {
   const date = new Date(now);

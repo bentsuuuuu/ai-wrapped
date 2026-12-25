@@ -164,3 +164,20 @@ test("cloud usage is reduced to clean totals", () => {
   const decoded = decodeShareData(encodeShareData({ ...payload, cloud: [{ label: "ChatGPT", kind: "chat", tokens: 10 }] }));
   expect(decoded?.cloud).toEqual([{ label: "ChatGPT", kind: "chat", tokens: 10 }]);
 });
+
+test("ranges use local days, also when the UTC day is another one", () => {
+  const zone = process.env.TZ;
+  try {
+    for (const [tz, at, today, from] of [
+      ["Asia/Bangkok", "2026-12-25T18:00:00Z", "2026-12-26", "2026-12-20"],
+      ["America/New_York", "2026-12-26T02:00:00Z", "2026-12-25", "2026-12-19"],
+    ] as const) {
+      process.env.TZ = tz;
+      expect(resolveDateRange("year:2026", new Date(at))).toEqual({ dateFrom: "2026-01-01", dateTo: today });
+      expect(resolveDateRange("last7", new Date(at))).toEqual({ dateFrom: from, dateTo: today });
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
+});
