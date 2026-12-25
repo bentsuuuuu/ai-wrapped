@@ -1837,9 +1837,6 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
 
 /* The import page's Edit and Publish, in languages with long words. */
 @media (max-width: 380px) {
-  .w-topbar-inner > div {
-    gap: 0.3rem;
-  }
   .w-topbar-inner .w-pill:not(.w-autoplay, .w-sound, .w-theme-button) {
     padding: 0 0.45rem;
     font-size: 0.72rem;
