@@ -390,7 +390,7 @@ export const convertInput = (raw: unknown, now = new Date()): ConvertResult => {
 
   const payload = sanitizeSharePayload(draft);
   if (!payload) return { payload: null, warnings, errors: ["The input couldn't be turned into a wrapped."] };
-  if (input.lang !== undefined && !payload.notes?.lang) warnings.push(`lang: "${String(input.lang)}" isn't a language code like "en" or "pt-BR"`);
+  if (input.lang !== undefined && !payload.notes?.lang) warnings.push(`lang: ${shown(input.lang)} isn't a language code like "en" or "pt-BR"`);
   if (input.theme !== undefined && !(THEME_IDS as readonly unknown[]).includes(input.theme)) {
     warnings.push(`theme: ${shown(input.theme)} isn't one of ${THEME_IDS.join(", ")}, using classic`);
   } else if (input.variant != null && lookOf(input.theme, input.variant).variant !== input.variant) {

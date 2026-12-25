@@ -82,6 +82,15 @@ describe("convertInput", () => {
     expect(warnings.join("\n")).toContain("slides.nope");
   });
 
+  test("a bad lang warns and still converts", () => {
+    for (const lang of ["not a language", 7, null, { toString: 1, valueOf: 1 }]) {
+      const { payload, warnings } = convertInput({ topics: [{ name: "x" }], lang }, NOW);
+      expect(payload).toBeTruthy();
+      expect(payload!.notes?.lang).toBeUndefined();
+      expect(warnings.filter((w) => w.startsWith("lang:"))).toHaveLength(1);
+    }
+  });
+
   test("text is cleaned: control characters, markup stays inert text, long text is cut", () => {
     const { payload } = convertInput(
       { insights: ["<script>alert(1)</script>\u0007 hi"], topics: [{ name: "x".repeat(500) }] },
