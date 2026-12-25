@@ -7,12 +7,12 @@ description: Build the user's AI coding "Wrapped" (tokens, spend, models, agents
 
 AI Wrapped reads the session logs that coding agents leave on disk (Claude Code, Codex, Gemini CLI, agy, DeepSeek Harness, Grok, ZCode, Cursor, Copilot, OpenCode, Droid, Amp, Goose, Kimi, Qwen and more) and turns them into story slides. You add a short note to each slide, in your own voice, and publish one link.
 
-Works from any agent harness with a shell, with Node.js (`npx`) or [Bun](https://bun.sh) (`bunx`). The CLI runs on Bun; when it isn't installed, `npx` fetches it for the run.
+Works from any agent harness with a shell. The commands below use `ai-wrapped`, linked from a checkout of this fork with [Bun](https://bun.sh). If the command is missing, run `bun install`, `bun run build` and `bun link` in that checkout (ask the user where it is). Don't use `ai-wrapped@latest` from npm: it's upstream's version, without themes.
 
 ## 1. Get the stats
 
 ```bash
-bunx ai-wrapped@latest stats --range 2026
+ai-wrapped stats --range 2026
 ```
 
 - `--range`: a year (`2026`), `last7`, `last30`, `last90` or `last365`. Default: the current year.
@@ -159,7 +159,7 @@ Or pass `--theme bentsu --variant dark` to `view`, `share` or `ai-wrapped` with 
 
 The theme is published with the link. People who open it can't change it, and a published link can't be re-themed: publish again for a new link.
 
-The user can also pick a theme themselves with the theme button on the stories that `bunx ai-wrapped@latest` opens.
+The user can also pick a theme themselves with the theme button on the stories that `ai-wrapped` opens.
 
 ## Optional: read their prompts for a portrait, titles and notes (only with consent)
 
@@ -184,7 +184,7 @@ What leaves the machine, and when:
 No answer, or no: skip this section and write titles and notes from the numbers alone. If yes:
 
 ```bash
-bunx ai-wrapped@latest prompts --consent --range 2026 --limit 300   # JSON lines: date, agent, words, text
+ai-wrapped prompts --consent --range 2026 --limit 300   # JSON lines: date, agent, words, text
 ```
 
 It prints a sample spread across the period, typed prompts only (no tool output or injected context), each cut to 500 characters, with keys and tokens masked. Read it, then use what you learned in your titles and notes, and add `portrait` to your notes file:
@@ -212,17 +212,19 @@ It prints a sample spread across the period, typed prompts only (no tool output 
 ## 3. Open it privately
 
 ```bash
-bunx ai-wrapped@latest view --range 2026 --no-scan --notes notes.json   # add --cloud cloud.json if you made one
+ai-wrapped view --range 2026 --no-scan --notes notes.json   # add --cloud cloud.json if you made one
 ```
 
-Prints and opens a link whose data sits after the `#`; browsers never send that part to a server, so nothing is uploaded. This is the default way to show the user their wrapped.
+Prints and opens a link whose data sits after the `#`; browsers never send that part to a server, so nothing is uploaded. This is the default way to show the user their wrapped. The link opens on ai-wrapped.com unless `AI_WRAPPED_SHARE_ORIGIN` is set, so a theme shows as Classic there.
 
 ## 4. Publish (only if the user asks)
 
 Sharing publishes the stats to a public link. Show the user your notes and get a clear yes before this step.
 
+If the wrapped has a theme and `AI_WRAPPED_SHARE_ORIGIN` isn't set, the link goes to ai-wrapped.com, which shows Classic: tell the user before you share.
+
 ```bash
-bunx ai-wrapped@latest share --range 2026 --no-scan --notes notes.json   # same --cloud as above
+ai-wrapped share --range 2026 --no-scan --notes notes.json   # same --cloud as above
 ```
 
 - `--notes -` reads the JSON from stdin.
@@ -233,13 +235,13 @@ bunx ai-wrapped@latest share --range 2026 --no-scan --notes notes.json   # same 
 
 The command prints the link (`https://ai-wrapped.com/s/…`). If the share server is unreachable it prints a longer self-contained `https://ai-wrapped.com/share#…` link; both work.
 
-Give the user the link. `bunx ai-wrapped@latest` with no command opens the same stories in the browser, served from the user's own machine.
+Give the user the link. `ai-wrapped` with no command opens the same stories in the browser, served from the user's own machine.
 
 No npm or internet in your terminal, or no terminal at all (e.g. a chat assistant)? https://ai-wrapped.com/agents.md has two more ways: an offline bundle that writes one HTML file, and an import link built from JSON (https://ai-wrapped.com/schema.json) that the user opens and publishes themselves.
 
 ## Install this skill
 
 ```bash
-bunx ai-wrapped@latest skill install            # ~/.claude/skills, ~/.codex/skills, ~/.agents/skills
-bunx ai-wrapped@latest skill install --dir PATH # any other skills folder
+ai-wrapped skill install            # ~/.claude/skills, ~/.codex/skills, ~/.agents/skills
+ai-wrapped skill install --dir PATH # any other skills folder
 ```

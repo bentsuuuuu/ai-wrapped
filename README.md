@@ -87,6 +87,17 @@ Usage from chat apps and provider APIs (claude.ai, ChatGPT, Anthropic/OpenAI usa
 
 ## Quick start
 
+To run this fork, from a checkout:
+
+```bash
+bun install
+bun run build
+bun link            # adds the `ai-wrapped` command, which runs this checkout
+ai-wrapped
+```
+
+After `git pull`, run `bun install` and `bun run build` again (and `ai-wrapped skill install` if you use the skill). `npx ai-wrapped@latest` is upstream's version, without themes:
+
 ```bash
 npx ai-wrapped@latest
 # or
@@ -99,12 +110,14 @@ Repository names show locally; when you share a link or image, it asks whether t
 
 Themes: `classic` (dark only; what you get if you pick nothing), `bensiriz`, `bentsu` and `pigrabb`. Pick one with the theme button in the local app, or start with `--theme <id>` and `--variant light|dark` (light if you leave it out). People who open your link see your theme and can't change it. A published link can't be re-themed: publish again for a new one.
 
+Themes show in the local app, in images saved from it and in the offline HTML file built from this fork. Links from `share`, `view` and the app's share button open on ai-wrapped.com by default, upstream's server, which shows Classic. For themed links, run your own [share server](#website-and-share-server) and set `AI_WRAPPED_SHARE_ORIGIN` to the same address as its `PUBLIC_ORIGIN`. One exception: if the local app can't reach that server, its `/share#…` link still points to ai-wrapped.com.
+
 ## For agents: the AI Wrapped skill
 
 Any coding agent with a shell (Claude Code, Codex, agy, DeepSeek Harness, Grok, ZCode, Cursor, OpenCode, …) can build your wrapped, add its own commentary to every story, and publish a link. The skill is plain Markdown in [`skills/ai-wrapped/SKILL.md`](skills/ai-wrapped/SKILL.md).
 
 ```bash
-bunx ai-wrapped@latest skill install      # copies SKILL.md into ~/.claude/skills, ~/.codex/skills, ~/.agents/skills
+ai-wrapped skill install      # copies SKILL.md into ~/.claude/skills, ~/.codex/skills, ~/.agents/skills
 ```
 
 Then ask your agent for "my AI wrapped". The agent can comment on each story, give it its own title and subtitle, and pick its background and number animation from a fixed catalog. Under the hood it uses:
@@ -124,7 +137,7 @@ Notes can also set top-level `"theme"` and `"variant"`, and `view` and `share` t
 Assistants that can't run `npx` (ChatGPT, Claude.ai, sandboxes without internet) can still make the full wrapped, with music and animations:
 
 - **A link.** The assistant writes JSON per [schema.json](https://ai-wrapped.com/schema.json) from what it knows (every number is optional; unknown numbers are hidden, never shown as zero) and gives you `https://ai-wrapped.com/import#z=…` or `#json=…`. The data after `#` stays in your browser. It's published only if you press **Publish** and confirm, and published links can expire and be deleted.
-- **Paste or upload** the JSON at [ai-wrapped.com/import](https://ai-wrapped.com/import), then preview, publish or download it as one HTML file. The page has a theme button (the JSON can set `theme` and `variant` too). The HTML file and the published link keep the theme you picked.
+- **Paste or upload** the JSON at [ai-wrapped.com/import](https://ai-wrapped.com/import), then preview, publish or download it as one HTML file. On your own server, the page has a theme button (the JSON can set `theme` and `variant` too), and the HTML file and the published link keep the theme you picked.
 - **Offline bundle.** [bundle.tar.gz](https://ai-wrapped.com/bundle.tar.gz) ([version, size, sha256](https://ai-wrapped.com/bundle.json)) turns the JSON into one HTML file with no install or network: `python3 ai-wrapped/generate.py wrapped.json` (or `node ai-wrapped/generate.mjs`). It's rebuilt with every deploy and attached to every GitHub release.
 - **API.** `POST /api/share` with `{"wrapped": {…}}` returns a link and a delete token ([OpenAPI](https://ai-wrapped.com/openapi.json)).
 
