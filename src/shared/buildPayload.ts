@@ -38,7 +38,7 @@ export const isWrappedRange = (value: string): value is WrappedRange =>
   value in LOOKBACK_DAYS || /^year:\d{4}$/.test(value);
 
 /** The local calendar day, like the days the stats are kept by. */
-const isoDay = (date: Date) =>
+export const isoDay = (date: Date) =>
   [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 
 const daysAgoISO = (daysAgo: number, now = new Date()): string => {
@@ -81,9 +81,11 @@ const rangeLengthDays = (dateFrom: string, dateTo: string): number => {
   return Math.floor((to - from) / ONE_DAY_MS) + 1;
 };
 
+/** Days in a row up to `dateTo`. Today doesn't end a streak while it has no session yet. */
 const currentStreak = (active: Set<string>, dateFrom: string, dateTo: string) => {
   const from = Date.parse(`${dateFrom}T00:00:00Z`);
-  const to = Date.parse(`${dateTo}T00:00:00Z`);
+  const end = Date.parse(`${dateTo}T00:00:00Z`);
+  const to = dateTo === isoDay(new Date()) && !active.has(dateTo) ? end - ONE_DAY_MS : end;
   let days = 0;
   let startDate: string | null = null;
   if (Number.isNaN(from) || Number.isNaN(to)) return { days, startDate };
