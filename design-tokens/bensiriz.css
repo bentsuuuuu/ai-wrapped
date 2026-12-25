@@ -1,0 +1,397 @@
+/* Snapshot of bensiriz-blog, src/styles/benz-art/tokens.css, commit 38227ee, copied 2026-12-25. Do not edit: copy the file again and run `bun run build:themes`. */
+/* ============================================================
+   BenSiriZ Design System — tokens (color, type, spacing, radius, shadow, motion)
+   Kissa at dawn: warm washi paper, sumi ink, hojicha brown, persimmon, a hint of sakura.
+   Import: <link rel="stylesheet" href="colors_and_type.css"> · scope: <body class="bensiriz">
+   Token names describe the job (primary / secondary / accent / paper / ink), never the hue.
+   ============================================================ */
+
+/* @import must precede every other rule.
+   Zen Maru Gothic — Latin + Japanese, the one face for the whole system.
+   Kodchasan — looped (มีหัว), round and plump Thai; picks up every Thai glyph Zen Maru lacks.
+   JetBrains Mono — code and tabular numbers. */
+
+
+:root, [data-theme="light"] {
+  color-scheme: light;
+  /* ===== BRAND ===== */
+  /* Primary — hojicha (roasted tea). 500 = brand fill with light text, thin indicators, links (≥ 4.9:1 on paper) */
+  --color-primary-50:  oklch(96.5% 0.016 62);
+  --color-primary-100: oklch(92.5% 0.032 60);
+  --color-primary-300: oklch(81% 0.058 58);
+  --color-primary-500: oklch(52% 0.078 52);
+  --color-primary-700: oklch(43% 0.070 50);
+  --color-primary-900: oklch(32% 0.050 48);
+  /* Secondary — persimmon (kaki). 500 = fill with ink text · 700 = thin indicators and text */
+  --color-secondary-50:  oklch(97% 0.018 62);
+  --color-secondary-100: oklch(93% 0.045 58);
+  --color-secondary-300: oklch(84% 0.090 55);
+  --color-secondary-500: oklch(71% 0.140 50);
+  --color-secondary-700: oklch(53% 0.130 42);
+  --color-secondary-900: oklch(38% 0.100 40);
+  /* Accent — sakura. Small doses only: a highlight, a dot, a selected chip */
+  --color-accent-50:  oklch(97% 0.012 10);
+  --color-accent-100: oklch(94% 0.028 8);
+  --color-accent-300: oklch(86% 0.055 6);
+  --color-accent-500: oklch(79% 0.075 5);
+  --color-accent-700: oklch(52% 0.110 5);
+  --color-accent-900: oklch(38% 0.080 5);
+
+  /* ===== NEUTRALS ===== */
+  /* Paper — washi surfaces, never pure white */
+  --color-paper-50:  oklch(98.3% 0.009 82);  /* surface */
+  --color-paper-100: oklch(96.2% 0.013 80);  /* page */
+  --color-paper-200: oklch(93.2% 0.017 78);  /* card · hover */
+  --color-paper-300: oklch(88.5% 0.021 75);  /* subtle border */
+  --color-paper-400: oklch(79% 0.025 72);    /* hairline (decorative only) */
+  --color-paper-500: oklch(58% 0.030 66);    /* form-control border ≥ 3:1 on every light surface */
+  /* Neutral — warm stone */
+  --color-neutral-100: oklch(95% 0.005 75);
+  --color-neutral-200: oklch(90% 0.007 75);
+  --color-neutral-300: oklch(81% 0.009 72);
+  --color-neutral-400: oklch(69% 0.011 70);
+  --color-neutral-500: oklch(54% 0.013 68);
+  /* Ink — sumi, a warm brown-black. Fixed in both themes (text on soft fills) */
+  --color-ink-300: oklch(68% 0.018 62);
+  --color-ink-500: oklch(49% 0.022 58);      /* tertiary text ≥ 5:1 on paper */
+  --color-ink-700: oklch(36% 0.022 55);
+  --color-ink-900: oklch(24% 0.018 55);
+
+  /* ===== STATUS — traditional, muted, always paired with an icon =====
+     -100 tint · -500 big fill (ink text; error-500 takes light text) · -600 thin indicator ≥ 3:1
+     -700 icon / text on tint · -900 strong text on tint */
+  /* Success — matcha */
+  --color-success-100: oklch(94% 0.035 125);
+  --color-success-500: oklch(76% 0.095 125);
+  --color-success-600: oklch(56% 0.090 128);
+  --color-success-700: oklch(45% 0.080 130);
+  --color-success-900: oklch(34% 0.060 132);
+  /* Warning — karashi mustard */
+  --color-warning-100: oklch(94% 0.045 90);
+  --color-warning-500: oklch(81% 0.115 85);
+  --color-warning-600: oklch(60% 0.100 78);
+  --color-warning-700: oklch(47% 0.080 72);
+  --color-warning-900: oklch(37% 0.060 68);
+  /* Error — shu vermilion, deeper and redder than persimmon */
+  --color-error-100: oklch(93.5% 0.030 22);
+  --color-error-500: oklch(51% 0.150 20);
+  --color-error-600: oklch(51% 0.150 20);
+  --color-error-700: oklch(45% 0.140 20);
+  --color-error-900: oklch(35% 0.100 20);
+  /* Info — ai indigo */
+  --color-info-100: oklch(93.5% 0.022 250);
+  --color-info-500: oklch(72% 0.070 250);
+  --color-info-600: oklch(54% 0.085 255);
+  --color-info-700: oklch(45% 0.085 258);
+  --color-info-900: oklch(34% 0.065 260);
+
+  /* ===== CHART SERIES — six hues, neighbours contrast, each ≥ 3:1 on paper ===== */
+  --chart-1: var(--color-primary-500);
+  --chart-2: var(--color-info-600);
+  --chart-3: var(--color-secondary-700);
+  --chart-4: var(--color-success-600);
+  --chart-5: var(--color-warning-600);
+  --chart-6: var(--color-accent-700);
+
+  /* ===== ROLE TOKENS ===== */
+  --bg-page:     var(--color-paper-100);
+  --bg-surface:  var(--color-paper-50);
+  --bg-elevated: oklch(99% 0.006 82);
+  --bg-card:     var(--color-paper-200);
+  --bg-accent:   var(--color-primary-50);   /* tinted highlight — selected rows, soft buttons */
+  --bg-inverse:  var(--color-ink-900);      /* tooltip */
+  --text-primary:   var(--color-ink-900);
+  --text-secondary: var(--color-ink-700);
+  --text-tertiary:  var(--color-ink-500);
+  --text-disabled:  var(--color-ink-300);
+  --text-on-strong: var(--color-paper-50);  /* on primary-500 / error-500 fills — flips dark in dark mode */
+  --text-on-soft:   var(--color-ink-900);   /* on secondary-500 / accent-500 / status-500 fills */
+  --text-inverse:   var(--color-paper-50);
+  --text-link:       var(--color-primary-500);
+  --text-link-hover: var(--color-primary-700);
+  --border-subtle:   var(--color-paper-300);
+  --border-hairline: var(--color-paper-400);
+  --border-strong:   var(--color-paper-500);   /* inputs, checkbox, radio, outlined card */
+  --fill-accent:    var(--color-primary-500);  /* thin brand indicators: tab underline, progress, slider, radio */
+  --fill-secondary: var(--color-secondary-700);
+  --fill-track:     var(--color-paper-200);    /* inactive rail — progress, switch off, donut ring, skeleton */
+  --scrim: oklch(24% 0.02 55 / 0.40);
+  /* Washi grain — opt in with .paper (brand, portfolio, marketing, auth, empty states only) */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .33 0 0 0 0 .24 0 0 0 0 .15 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); /* @kind other */
+
+  /* ===== TYPOGRAPHY ===== */
+  --font-sans:    'Zen Maru Gothic', 'Kodchasan', 'Hiragino Maru Gothic ProN', system-ui, sans-serif;
+  --font-display: 'Zen Maru Gothic', 'Kodchasan', 'Hiragino Maru Gothic ProN', system-ui, sans-serif;
+  --font-thai:    'Kodchasan', 'Zen Maru Gothic', system-ui, sans-serif;
+  --font-mono:    'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --text-xs:   12px;   --leading-xs:   18px;
+  --text-sm:   14px;   --leading-sm:   22px;
+  --text-base: 16px;   --leading-base: 26px;
+  --text-lg:   18px;   --leading-lg:   30px;
+  --text-xl:   20px;   --leading-xl:   30px;
+  --text-2xl:  24px;   --leading-2xl:  34px;
+  --text-3xl:  30px;   --leading-3xl:  40px;
+  --text-4xl:  38px;   --leading-4xl:  48px;
+  --text-5xl:  48px;   --leading-5xl:  58px;
+  --text-6xl:  64px;   --leading-6xl:  74px;
+
+  /* ===== SPACING (4px base — be generous, let things breathe) ===== */
+  --space-0: 0;     --space-1: 4px;   --space-2: 8px;   --space-3: 12px;
+  --space-4: 16px;  --space-6: 24px;  --space-8: 32px;  --space-12: 48px;
+  --space-16: 64px; --space-24: 96px; --space-32: 128px;
+
+  /* ===== RADIUS — mochi: buttons, tags and single-line fields are pills ===== */
+  --radius-xs:   6px;   /* checkbox, tiny chips */
+  --radius-sm:   10px;
+  --radius-md:   16px;
+  --radius-lg:   24px;
+  --radius-xl:   32px;
+  --radius-pill: 9999px;
+
+  /* ===== SHADOW — paper is flat (borders only); warm soft shadow only for things that float ===== */
+  --shadow-sm: 0 1px 2px oklch(30% 0.03 55 / 0.06);
+  --shadow-md: 0 8px 20px -6px oklch(30% 0.03 55 / 0.14), 0 2px 4px oklch(30% 0.03 55 / 0.05);
+  --shadow-lg: 0 20px 48px -12px oklch(30% 0.03 55 / 0.24), 0 4px 10px oklch(30% 0.03 55 / 0.06);
+  /* Focus — solid 2px ring with a surface gap, ≥ 3:1 on every surface (WCAG 2.4.11 / 2.4.13) */
+  --focus-ring:           0 0 0 2px var(--bg-surface), 0 0 0 4px var(--color-primary-500);
+  --focus-ring-secondary: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--color-secondary-700);
+
+  /* ===== MOTION — slow, soft, never bouncy ===== */
+  --ease-out:    cubic-bezier(0.22, 1, 0.36, 1);   /* @kind other */
+  --ease-in:     cubic-bezier(0.55, 0, 0.75, 0.3); /* @kind other */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);   /* @kind other */
+  --dur-press: 120ms;  /* @kind other */
+  --dur-fast:  180ms;  /* @kind other */
+  --dur-base:  320ms;  /* @kind other */
+  --dur-slow:  520ms;  /* @kind other */
+  --press: translateY(1px) scale(1.015, 0.95); /* @kind other */
+
+  /* ===== Z-INDEX ===== */
+  --z-dropdown: 1000;  /* @kind other */
+  --z-sticky:   1100;  /* @kind other */
+  --z-overlay:  1200;  /* @kind other */
+  --z-modal:    1300;  /* @kind other */
+  --z-popover:  1400;  /* @kind other */
+  --z-toast:    1500;  /* @kind other */
+}
+
+/* ============================================================
+   DARK MODE — <html data-theme="dark"> (or "auto" to follow the OS).
+   Token-only: components need no dark-specific code.
+   ============================================================ */
+[data-theme="dark"] {
+  color-scheme: dark;
+  /* Kissa at night — roasted-brown surfaces, lifted off black (body text ≈ 12:1, no halation) */
+  --color-paper-50:  oklch(25.5% 0.016 58);
+  --color-paper-100: oklch(21% 0.014 58);
+  --color-paper-200: oklch(29.5% 0.018 58);
+  --color-paper-300: oklch(35.5% 0.020 58);
+  --color-paper-400: oklch(46% 0.022 60);
+  --color-paper-500: oklch(61% 0.024 62);
+  --color-neutral-100: oklch(29% 0.006 70);
+  --color-neutral-200: oklch(35% 0.008 70);
+  /* Brand scales flip: tints go dark, 500/700 go light (fills take dark text via --text-on-strong) */
+  --color-primary-50:  oklch(29% 0.028 58);
+  --color-primary-100: oklch(35% 0.040 58);
+  --color-primary-300: oklch(52% 0.060 58);
+  --color-primary-500: oklch(76% 0.070 62);
+  --color-primary-700: oklch(83% 0.055 65);
+  --color-primary-900: oklch(90% 0.035 70);
+  --color-secondary-50:  oklch(29% 0.040 50);
+  --color-secondary-100: oklch(35% 0.060 50);
+  --color-secondary-300: oklch(55% 0.110 50);
+  --color-secondary-500: oklch(73% 0.130 52);
+  --color-secondary-700: oklch(74% 0.125 52);
+  --color-secondary-900: oklch(89% 0.060 60);
+  --color-accent-50:  oklch(29% 0.025 5);
+  --color-accent-100: oklch(35% 0.040 5);
+  --color-accent-300: oklch(55% 0.070 5);
+  --color-accent-500: oklch(78% 0.070 5);
+  --color-accent-700: oklch(76% 0.085 5);
+  --color-accent-900: oklch(89% 0.040 8);
+  --color-success-100: oklch(31% 0.040 125);
+  --color-success-500: oklch(74% 0.090 125);
+  --color-success-600: oklch(72% 0.090 125);
+  --color-success-700: oklch(78% 0.085 125);
+  --color-success-900: oklch(89% 0.060 125);
+  --color-warning-100: oklch(32% 0.045 85);
+  --color-warning-500: oklch(80% 0.100 85);
+  --color-warning-600: oklch(78% 0.100 85);
+  --color-warning-700: oklch(82% 0.095 85);
+  --color-warning-900: oklch(91% 0.060 90);
+  --color-error-100: oklch(31% 0.050 20);
+  --color-error-500: oklch(68% 0.130 20);
+  --color-error-600: oklch(70% 0.130 20);
+  --color-error-700: oklch(76% 0.120 20);
+  --color-error-900: oklch(89% 0.050 20);
+  --color-info-100: oklch(31% 0.035 255);
+  --color-info-500: oklch(74% 0.070 250);
+  --color-info-600: oklch(72% 0.075 252);
+  --color-info-700: oklch(79% 0.065 250);
+  --color-info-900: oklch(90% 0.035 250);
+  /* Roles */
+  --bg-page:     var(--color-paper-100);
+  --bg-surface:  var(--color-paper-50);
+  --bg-elevated: oklch(31.5% 0.018 58);
+  --bg-card:     oklch(27.5% 0.016 58);
+  --bg-accent:   var(--color-primary-50);
+  --bg-inverse:  oklch(92% 0.014 78);
+  --text-primary:   oklch(91% 0.014 78);
+  --text-secondary: oklch(79% 0.018 72);
+  --text-tertiary:  oklch(70% 0.020 66);
+  --text-disabled:  oklch(51% 0.020 62);
+  --text-on-strong: oklch(19% 0.016 55);
+  --text-inverse:   oklch(23% 0.018 55);
+  --text-link:       var(--color-primary-500);
+  --text-link-hover: var(--color-primary-700);
+  --border-subtle:   var(--color-paper-300);
+  --border-hairline: var(--color-paper-400);
+  --border-strong:   var(--color-paper-500);
+  --fill-track: oklch(33% 0.018 58);
+  --scrim: oklch(10% 0.02 55 / 0.62);
+  --shadow-sm: 0 1px 2px oklch(8% 0.02 55 / 0.40);
+  --shadow-md: 0 8px 20px -6px oklch(8% 0.02 55 / 0.55), 0 2px 4px oklch(8% 0.02 55 / 0.30);
+  --shadow-lg: 0 20px 48px -12px oklch(8% 0.02 55 / 0.65), 0 4px 10px oklch(8% 0.02 55 / 0.30);
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .96 0 0 0 0 .88 0 0 0 0 .76 0 0 0 .4 -.17'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); /* @kind other */
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="auto"] {
+  color-scheme: dark;
+  /* Kissa at night — roasted-brown surfaces, lifted off black (body text ≈ 12:1, no halation) */
+  --color-paper-50:  oklch(25.5% 0.016 58);
+  --color-paper-100: oklch(21% 0.014 58);
+  --color-paper-200: oklch(29.5% 0.018 58);
+  --color-paper-300: oklch(35.5% 0.020 58);
+  --color-paper-400: oklch(46% 0.022 60);
+  --color-paper-500: oklch(61% 0.024 62);
+  --color-neutral-100: oklch(29% 0.006 70);
+  --color-neutral-200: oklch(35% 0.008 70);
+  /* Brand scales flip: tints go dark, 500/700 go light (fills take dark text via --text-on-strong) */
+  --color-primary-50:  oklch(29% 0.028 58);
+  --color-primary-100: oklch(35% 0.040 58);
+  --color-primary-300: oklch(52% 0.060 58);
+  --color-primary-500: oklch(76% 0.070 62);
+  --color-primary-700: oklch(83% 0.055 65);
+  --color-primary-900: oklch(90% 0.035 70);
+  --color-secondary-50:  oklch(29% 0.040 50);
+  --color-secondary-100: oklch(35% 0.060 50);
+  --color-secondary-300: oklch(55% 0.110 50);
+  --color-secondary-500: oklch(73% 0.130 52);
+  --color-secondary-700: oklch(74% 0.125 52);
+  --color-secondary-900: oklch(89% 0.060 60);
+  --color-accent-50:  oklch(29% 0.025 5);
+  --color-accent-100: oklch(35% 0.040 5);
+  --color-accent-300: oklch(55% 0.070 5);
+  --color-accent-500: oklch(78% 0.070 5);
+  --color-accent-700: oklch(76% 0.085 5);
+  --color-accent-900: oklch(89% 0.040 8);
+  --color-success-100: oklch(31% 0.040 125);
+  --color-success-500: oklch(74% 0.090 125);
+  --color-success-600: oklch(72% 0.090 125);
+  --color-success-700: oklch(78% 0.085 125);
+  --color-success-900: oklch(89% 0.060 125);
+  --color-warning-100: oklch(32% 0.045 85);
+  --color-warning-500: oklch(80% 0.100 85);
+  --color-warning-600: oklch(78% 0.100 85);
+  --color-warning-700: oklch(82% 0.095 85);
+  --color-warning-900: oklch(91% 0.060 90);
+  --color-error-100: oklch(31% 0.050 20);
+  --color-error-500: oklch(68% 0.130 20);
+  --color-error-600: oklch(70% 0.130 20);
+  --color-error-700: oklch(76% 0.120 20);
+  --color-error-900: oklch(89% 0.050 20);
+  --color-info-100: oklch(31% 0.035 255);
+  --color-info-500: oklch(74% 0.070 250);
+  --color-info-600: oklch(72% 0.075 252);
+  --color-info-700: oklch(79% 0.065 250);
+  --color-info-900: oklch(90% 0.035 250);
+  /* Roles */
+  --bg-page:     var(--color-paper-100);
+  --bg-surface:  var(--color-paper-50);
+  --bg-elevated: oklch(31.5% 0.018 58);
+  --bg-card:     oklch(27.5% 0.016 58);
+  --bg-accent:   var(--color-primary-50);
+  --bg-inverse:  oklch(92% 0.014 78);
+  --text-primary:   oklch(91% 0.014 78);
+  --text-secondary: oklch(79% 0.018 72);
+  --text-tertiary:  oklch(70% 0.020 66);
+  --text-disabled:  oklch(51% 0.020 62);
+  --text-on-strong: oklch(19% 0.016 55);
+  --text-inverse:   oklch(23% 0.018 55);
+  --text-link:       var(--color-primary-500);
+  --text-link-hover: var(--color-primary-700);
+  --border-subtle:   var(--color-paper-300);
+  --border-hairline: var(--color-paper-400);
+  --border-strong:   var(--color-paper-500);
+  --fill-track: oklch(33% 0.018 58);
+  --scrim: oklch(10% 0.02 55 / 0.62);
+  --shadow-sm: 0 1px 2px oklch(8% 0.02 55 / 0.40);
+  --shadow-md: 0 8px 20px -6px oklch(8% 0.02 55 / 0.55), 0 2px 4px oklch(8% 0.02 55 / 0.30);
+  --shadow-lg: 0 20px 48px -12px oklch(8% 0.02 55 / 0.65), 0 4px 10px oklch(8% 0.02 55 / 0.30);
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .96 0 0 0 0 .88 0 0 0 0 .76 0 0 0 .4 -.17'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); /* @kind other */
+}
+}
+
+/* ============================================================
+   BASE — add class="bensiriz" to <body>
+   ============================================================ */
+.bensiriz, body.bensiriz {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+  color: var(--text-primary);
+  background-color: var(--bg-page);
+  font-feature-settings: 'palt' 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+.bensiriz h1, .bensiriz .h1 { font-family: var(--font-display); font-size: var(--text-3xl); line-height: var(--leading-3xl); font-weight: 700; letter-spacing: 0.01em; }
+.bensiriz h2, .bensiriz .h2 { font-family: var(--font-display); font-size: var(--text-2xl); line-height: var(--leading-2xl); font-weight: 700; letter-spacing: 0.01em; }
+.bensiriz h3, .bensiriz .h3 { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: 700; }
+.bensiriz h4, .bensiriz .h4 { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: 500; }
+.bensiriz p { margin: 0; text-wrap: pretty; }
+.bensiriz p:lang(th), .bensiriz li:lang(th) { line-height: 1.8; }
+.bensiriz .lead { font-size: var(--text-lg); line-height: var(--leading-lg); color: var(--text-secondary); }
+.bensiriz .display { font-family: var(--font-display); font-size: var(--text-5xl); line-height: var(--leading-5xl); font-weight: 700; letter-spacing: 0.01em; }
+.bensiriz .hero { font-family: var(--font-display); font-size: var(--text-6xl); line-height: var(--leading-6xl); font-weight: 700; letter-spacing: 0.01em; }
+.bensiriz .label { font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-tertiary); }
+.bensiriz code, .bensiriz .mono { font-family: var(--font-mono); font-size: 0.9em; font-feature-settings: 'tnum' 1, 'lnum' 1; }
+.bensiriz .num { font-variant-numeric: tabular-nums; }
+.bensiriz a { color: var(--text-link); text-decoration: none; transition: color var(--dur-fast) var(--ease-out); }
+.bensiriz a:hover { color: var(--text-link-hover); text-decoration: underline; text-underline-offset: 0.2em; }
+.bensiriz ::selection { background: var(--color-secondary-100); color: var(--color-secondary-900); }
+
+/* ===== BRUSH STAND-INS — geometric until hand-drawn strokes arrive ===== */
+.paper { background-image: var(--paper-grain); }
+/* soft rounded marker under a word */
+.bz-mark { position: relative; z-index: 0; }
+.bz-mark::after { content: ""; position: absolute; z-index: -1; left: -0.12em; right: -0.12em; bottom: 0.06em; height: 0.42em; border-radius: 999px; background: var(--color-secondary-100); }
+/* dotted divider */
+.bz-dots { height: 6px; border: 0; margin: 0; background: radial-gradient(circle, var(--border-hairline) 1.6px, transparent 2.2px) 0 50% / 14px 6px repeat-x; }
+/* soft circle — a quiet sun behind a title or a drawing */
+.bz-circle { border-radius: 50%; background: var(--color-primary-100); }
+
+/* ===== ACCESSIBILITY (WCAG 2.2 AA) ===== */
+input::placeholder, textarea::placeholder { color: var(--text-tertiary); opacity: 1; }
+:where(.bensiriz) :focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: 2px; border-radius: 6px; }
+.bensiriz a:focus-visible { text-decoration: underline; }
+.bensiriz p a, .bensiriz li a { text-decoration: underline; text-underline-offset: 0.2em; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (forced-colors: active) {
+  .bensiriz button, .bensiriz input, .bensiriz select, .bensiriz textarea, .bensiriz [role="tab"], .bensiriz [role="switch"] { border: 1px solid CanvasText; }
+  :focus-visible { outline: 2px solid Highlight; }
+}
+
+/* ===== KEYFRAMES (Skeleton, Sheet, Modal, loaders) ===== */
+@keyframes bz-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+@keyframes bz-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bz-pop { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes bz-slide-right { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes bz-slide-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes bz-spin { to { transform: rotate(360deg); } }
+@keyframes bz-breathe { 0%, 100% { transform: scale(0.86); opacity: 0.55; } 50% { transform: scale(1); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

@@ -485,7 +485,7 @@ git switch main && git pull && git switch -c feat/multi-theme
 - Modify: `package.json` (`"build:themes": "bun scripts/build-themes.ts"`)
 - Delete locally: `docs/design/generator/` (never committed)
 
-**Step 1: Licences.** Zen Maru Gothic, IBM Plex Sans, Fredoka and Geist ship under SIL OFL 1.1 in the Fontsource packages, with no Reserved Font Name found there. Check each upstream repository's own `OFL.txt` too. A Reserved Font Name would forbid shipping a subset under the original name. If one turns up, stop and report it.
+**Step 1: Licences (checked on 2026-12-25).** All four fonts are under SIL OFL 1.1. Zen Maru Gothic, Fredoka and Geist declare no Reserved Font Name, so a subset may keep its name. IBM Plex reserves the name "Plex": ship only IBM's own files from the `IBM/plex` repository, byte for byte, and never subset, convert or rename them.
 
 **Step 2: Snapshots.** Copy the three token files. First line of each: a comment with the source repository name, the source commit and the copy date. Do not write local paths.
 
@@ -509,8 +509,8 @@ git switch main && git pull && git switch -c feat/multi-theme
 
 Two parts of the type are not in the old generator, so add them to it:
 
-- `LookPalette.colors` is the generator's `raw`, not `drawn`: the page applies the intensity itself. `soft` is the hue's 300 step on dark and 700 step on light, falling back to `--text-secondary` where the step does not exist or fails 4.5:1 on the base.
-- `card`: base and face from base and surface, `strong` and `text` from text, `line` from the strong line, `accent` from the first palette. Take the face opacity from the artifact's card.
+- `LookPalette.colors` is the generator's `raw`, not `drawn`: the page applies the intensity itself. `soft` is whichever of the hue's 300 and 700 steps contrasts more with the base (BenSiriZ and Bentsu invert the scale in dark). If that fails 4.5:1 it is the accent, and if the accent fails too, `--text-secondary`.
+- `card`, as the artifact draws it: base from base, an opaque face from raised, `strong` and `text` from text, an opaque `line` from the subtle line, `accent` from the first palette.
 
 One Extra: PigRabb light's pink accent moves from `#c1558a` to `#b3487e`, or it fails the gate.
 
@@ -547,6 +547,8 @@ One test per look, over the committed data, not over the generator's own result:
 | `onSolid` on `solid`, `onAccent` on each accent | 4.5 |
 | root `--w-accent` and `--w-soft` on base; warning and success colours on the panel | 4.5 |
 | card strong text and both title gradient ends on the card face | 4.5 and 3 |
+
+The warning and success row waits for `readable()`: add it to the gate in Task 2.4.
 
 Classic is exempt by decision; assert that `CLASSIC` is not in `LOOKS` so the exemption is explicit. Confirm the test can fail: set one accent to the base colour, see it fail, and revert.
 
@@ -610,7 +612,7 @@ In `schema.json`, add two optional properties with `enum`. The converter stays m
 - Create: `src/wrapped/look.ts`, `src/wrapped/look.test.ts`, `src/wrapped/fonts/*.woff2`, `src/wrapped/fonts/OFL-*.txt`
 - Modify: `src/wrapped/wrapped.css`, `WrappedShell.tsx`, `src/wrapped/primitives.tsx`, `src/wrapped/palettes.ts`, `src/site/share/SharePage.tsx`, `server/index.ts` (`renderShare`), `scripts/build-bundle.ts` (39, 63), and the inline background in `src/site/share/index.html`, `src/site/import/index.html`, `src/standalone/wrapped.html`, `src/mainview/index.html`
 
-**Step 1: Fonts.** Download the Latin and Latin Extended woff2 files from Fontsource into an empty directory, check they are woff2 (`file *.woff2`), then copy: Zen Maru Gothic 500/700/900, IBM Plex Sans 400/600/700, Fredoka 600/700, Geist 400/600. Add `@font-face` rules with Fontsource's `unicode-range` and `font-display: swap`, so a page downloads only what it uses and other scripts fall through. Stacks end in today's stack: `"Zen Maru Gothic", "Archivo Wrapped", …`.
+**Step 1: Fonts.** Download the Latin and Latin Extended woff2 files from Fontsource into an empty directory, check they are woff2 (`file *.woff2`), then copy: Zen Maru Gothic 500/700/900, Fredoka 600/700, Geist 400/600. IBM Plex Sans 400/600/700 does not come from Fontsource: use IBM's own split files, unmodified (`packages/plex-sans/fonts/split/woff2/IBMPlexSans-<weight>-Latin1|Latin2|Latin3.woff2`), with a `unicode-range` that matches what each file contains. Add `@font-face` rules with Fontsource's `unicode-range` and `font-display: swap`, so a page downloads only what it uses and other scripts fall through. Stacks end in today's stack: `"Zen Maru Gothic", "Archivo Wrapped", …`.
 
 Measure `dist-site`'s standalone `wrapped.html` before and after (1,171,382 bytes today). It inlines fonts, so expect growth of a few hundred KB. Above 1.6 MB, drop Latin Extended from the standalone build and note it in the PR.
 
@@ -724,7 +726,7 @@ Commit `feat: keep logos and chart colours readable on light themes`
 
 **Step 2: Canvas.** `renderSummaryCanvas(data)` reads the look from the payload: base, palette, inks, title gradient, frame, fonts. Await `document.fonts.load(…)` for the Theme's faces before drawing, or the canvas silently uses a fallback.
 
-**Step 3: OG card fonts.** Add TTFs to `server/fonts` with licences, one file per weight covering Latin and Latin Extended together, because resvg does not combine two files. Fontsource ships the two ranges separately, so subset the upstream TTF with `pyftsubset` and record the command in `server/fonts/README.md`. Page and server ship the same weights: Zen Maru Gothic 500/700/900, IBM Plex Sans 400/500/600/700, Fredoka 600/700, Geist 400/500/600. Remove any weight that nothing asks for. resvg needs `font-weight` as well as `font-family` for these. Load a Theme's fonts only when a card needs them.
+**Step 3: OG card fonts.** Add TTFs to `server/fonts` with licences, one file per weight covering Latin and Latin Extended together, because resvg does not combine two files. Fontsource ships the two ranges separately, so subset the upstream TTF with `pyftsubset` and record the command in `server/fonts/README.md`. IBM Plex Sans is the exception (reserved name): ship IBM's complete TTFs unmodified (`packages/plex-sans/fonts/complete/ttf`, about 208 KB per weight). Page and server ship the same weights: Zen Maru Gothic 500/700/900, IBM Plex Sans 400/500/600/700, Fredoka 600/700, Geist 400/500/600. Remove any weight that nothing asks for. resvg needs `font-weight` as well as `font-family` for these. Load a Theme's fonts only when a card needs them.
 
 Pick the family per string, because resvg drops text it has no glyphs for:
 
