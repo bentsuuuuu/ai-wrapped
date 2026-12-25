@@ -2,6 +2,7 @@
 // Needs `bun run build:web` and a Chromium for Playwright (`bunx playwright install chromium`).
 //
 //   bun scripts/shots.ts .shots/<name>                   capture (SHOTS=<regex> only matching pages, for quick checks)
+//   LOOK=bentsu-dark bun scripts/shots.ts .shots/<name>  only the pages that follow a theme, in that look, into .shots/<name>/bentsu-dark
 //   bun scripts/shots.ts --noise .shots/a .shots/b ...   classify each capture from runs of the same code
 //   bun scripts/shots.ts --compare .shots/a .shots/b     exit 1 if b differs from a by more than that noise
 
@@ -9,10 +10,10 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, ren
 import { tmpdir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
-import { encodeShareData, SCENE_BACKGROUNDS } from "../src/shared/shareData";
-import { CLASSIC } from "../src/shared/themes";
+import { decodeShareData, encodeShareData, SCENE_BACKGROUNDS, type SharePayload } from "../src/shared/shareData";
+import { CLASSIC, lookOf } from "../src/shared/themes";
 import { compressedImportLink, convertInput } from "../src/shared/wrappedInput";
-import { storyDefs } from "../src/wrapped/WrappedStories";
+import { storyDefs, type StoryDef } from "../src/wrapped/WrappedStories";
 
 const root = join(import.meta.dir, "..");
 const shotsDir = join(root, ".shots");
@@ -144,6 +145,14 @@ const freeze = (t0: number) => {
   const nextFrame = window.requestAnimationFrame;
   window.requestAnimationFrame = (callback) => nextFrame(() => callback(performance.now()));
   window.print = () => {};
+  // The music fills its noise buffers from Math.random, one call per sample, so the rate of the audio
+  // output in use would decide which numbers the backdrops get next.
+  const Audio = window.AudioContext;
+  window.AudioContext = class extends Audio {
+    constructor() {
+      super({ sampleRate: 44_100 });
+    }
+  };
   const contexts: WebGLRenderingContext[] = [];
   let refused = 0;
   const getContext = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...args: unknown[]) => unknown;
@@ -249,38 +258,61 @@ const openPage = async (browser: Browser, viewport: { width: number; height: num
   };
 };
 
+/** The theme fields for LOOK=<theme>-<variant>; none for Classic. */
+const lookFromEnv = (): { theme?: string; variant?: string } => {
+  if (!process.env.LOOK) return {};
+  const [theme, variant] = process.env.LOOK.split("-");
+  const look = lookOf(theme, variant);
+  // An unknown look renders Classic, which would pass for a themed capture.
+  if (look === CLASSIC || process.env.LOOK !== `${look.theme}-${look.variant}`) throw new Error(`LOOK=${process.env.LOOK} is not a look, use for example bentsu-dark`);
+  return { theme: look.theme, variant: look.variant };
+};
+
 interface Shot {
   name: string;
   /** Capture every screen of a long page. Full-page screenshots are re-tiled while they are taken, which is not repeatable. */
   scroll?: boolean;
   /** The blueprint backdrop is CSS only. */
   noWebgl?: boolean;
+  /** Always Classic, so left out when LOOK is set. */
+  classicOnly?: boolean;
   prepare: (shot: ShotPage) => Promise<void>;
 }
 
 const planShots = async (origin: string): Promise<Shot[]> => {
-  const input = await Bun.file(join(root, "src/site/public/examples/full.json")).json();
+  const look = lookFromEnv();
+  const input = { ...(await Bun.file(join(root, "src/site/public/examples/full.json")).json()), ...look };
   const { payload } = convertInput(input, new Date(T0));
   if (!payload) throw new Error("examples/full.json does not convert");
   const stories = storyDefs(payload, CLASSIC);
   const link = await compressedImportLink(input, origin);
 
-  const response = await fetch(`${origin}/api/share`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ payload: encodeShareData(payload) }),
-  });
-  const { url: shareUrl } = (await response.json()) as { url?: string };
-  if (!shareUrl) throw new Error(`publishing failed: HTTP ${response.status}`);
+  // The only wrapped with the cost, repos, hours and portrait stories.
+  const demo = decodeShareData((await Bun.file(join(root, "src/site/public/demo.txt")).text()).trim());
+  if (!demo) throw new Error("demo.txt does not decode");
+  const demoStories = storyDefs(demo, CLASSIC);
+
+  const publish = async (data: SharePayload): Promise<string> => {
+    const response = await fetch(`${origin}/api/share`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ payload: encodeShareData(data) }),
+    });
+    const { url } = (await response.json()) as { url?: string };
+    if (!url) throw new Error(`publishing failed: HTTP ${response.status}`);
+    return url;
+  };
+  const shareUrl = await publish(payload);
+  const demoUrl = await publish({ ...demo, ...look } as SharePayload);
 
   const start = async ({ step, open, click }: ShotPage, url: string) => {
     await open(url);
     await click(".w-gate .w-gate-quiet");
     await step(200);
   };
-  const story = (id: string, url: string) => async (shot: ShotPage) => {
+  const story = (id: string, url: string, defs: StoryDef[] = stories) => async (shot: ShotPage) => {
     await start(shot, url);
-    const index = stories.findIndex((def) => def.id === id);
+    const index = defs.findIndex((def) => def.id === id);
     await shot.click(".w-progress > button", index);
     await shot.step(2700);
     const active = await shot.page.evaluate(() => [...document.querySelectorAll(".w-progress > *")].findIndex((n) => n.getAttribute("data-state") === "active"));
@@ -289,6 +321,7 @@ const planShots = async (origin: string): Promise<Shot[]> => {
 
   return [
     ...stories.map((def): Shot => ({ name: `story-${def.id}`, prepare: story(def.id, link) })),
+    ...demoStories.map((def): Shot => ({ name: `demo-${def.id}`, prepare: story(def.id, demoUrl, demoStories) })),
     ...(await Promise.all(
       SCENE_BACKGROUNDS.map(async (background): Promise<Shot> => {
         const highlights = { ...input.slides?.highlights, background };
@@ -317,6 +350,7 @@ const planShots = async (origin: string): Promise<Shot[]> => {
     },
     {
       name: "landing",
+      classicOnly: true,
       scroll: true,
       prepare: async ({ page, step, open, scrollTo }) => {
         await open(`${origin}/`);
@@ -332,6 +366,7 @@ const planShots = async (origin: string): Promise<Shot[]> => {
     },
     {
       name: "import-form",
+      classicOnly: true,
       prepare: async ({ open, step }) => {
         await open(`${origin}/import`);
         await step(2500);
@@ -350,7 +385,9 @@ const planShots = async (origin: string): Promise<Shot[]> => {
   ];
 };
 
-const capture = async (outDir: string) => {
+const capture = async (dir: string) => {
+  lookFromEnv();
+  const outDir = join(dir, process.env.LOOK ?? "");
   // The folder is emptied first, so only accept one that belongs to this script.
   if (relative(shotsDir, outDir).startsWith("..") || outDir === shotsDir) throw new Error("the output folder must be inside .shots/");
   const started = Date.now();
@@ -368,7 +405,10 @@ const capture = async (outDir: string) => {
   console.log(renderer);
 
   const only = new RegExp(process.env.SHOTS ?? "");
+  // --compare refuses folders with different file names, so a themed capture never passes for a Classic one.
+  const prefix = process.env.LOOK ? `${process.env.LOOK}-` : "";
   const queue = (await planShots(origin))
+    .filter((shot) => !process.env.LOOK || !shot.classicOnly)
     .flatMap((shot) => Object.entries(VIEWPORTS).map(([size, viewport]) => ({ ...shot, viewport, name: `${shot.name}@${size}` })))
     .filter((shot) => only.test(shot.name));
   const total = queue.length;
@@ -394,7 +434,7 @@ const capture = async (outDir: string) => {
           await opened.scrollTo(i * height);
           await opened.step(500);
         }
-        const file = shot.scroll ? `${shot.name}-${String(i + 1).padStart(2, "0")}` : shot.name;
+        const file = `${prefix}${shot.name}${shot.scroll ? `-${String(i + 1).padStart(2, "0")}` : ""}`;
         images.set(file, await opened.page.screenshot({ animations: "disabled" }));
       }
       return images;
