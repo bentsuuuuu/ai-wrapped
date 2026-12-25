@@ -28,7 +28,7 @@ test("withLook sets, replaces and removes the fields", () => {
 
 test("faint backdrops are raised on themed looks only, and stay dimmed where contrast needs it", () => {
   const light = lookOf("bentsu", "light");
-  for (const look of LOOKS) expect(backdropIntensity(look, "galaxy")).toBe(1);
+  for (const look of LOOKS) expect([backdropIntensity(look, "galaxy"), backdropIntensity(look, "letter-glitch")]).toEqual([1, 1]);
   expect(backdropIntensity(lookOf("bensiriz", "dark"), "light-tunnel")).toBe(0.7);
   expect(backdropIntensity(light, "light-tunnel")).toBeCloseTo(0.7 * 0.8);
   expect(backdropIntensity(light, "aurora")).toBe(light.intensity);

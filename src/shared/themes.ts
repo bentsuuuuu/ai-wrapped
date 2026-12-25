@@ -84,7 +84,7 @@ export const CLASSIC: Look = {
   },
 };
 
-/** The share of a Look's intensity a backdrop keeps, for the pairs that fail scripts/contrast-shots.ts at full
+/** The share of its intensity a backdrop keeps on a Look, for the pairs that fail scripts/contrast-shots.ts at full
  *  intensity: the highest step of 0.05 that passes with 0.05 to spare. */
 const BACKDROP_DIM: Partial<Record<`${ThemeId}-${Variant}`, Partial<Record<SceneBackground, number>>>> = {
   "bensiriz-light": { heatwave: 0.65, prism: 0.55 },
