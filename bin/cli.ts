@@ -28,8 +28,18 @@ const has = (name: string) => process.argv.slice(2).includes(`--${name}`);
 
 const SKILL_DIR = join(PKG_ROOT, "skills", "ai-wrapped");
 
+/** --theme and --variant, checked. Without a notes file --variant has nothing to apply to but --theme. */
+const readThemeFlags = async () => {
+  const { parseThemeFlags, resolveLook } = await import("../src/bun/themeFlags");
+  const flags = parseThemeFlags(flag("theme"), flag("variant"));
+  if (!flag("notes")) resolveLook(flags);
+  return flags;
+};
+
 async function runHeadless(command: string): Promise<boolean> {
   if (command === "stats" || command === "share" || command === "view") {
+    // First, so a typo stops the command before it reads or sends anything.
+    const themeFlags = command === "stats" ? {} : await readThemeFlags();
     const headless = await import("../src/bun/headless");
     const range = headless.parseRange(flag("range") || undefined);
     const repos = !has("no-repos");
@@ -47,8 +57,13 @@ async function runHeadless(command: string): Promise<boolean> {
       return true;
     }
 
-    const { notes, recap } = await headless.readNotesFile(flag("notes") || undefined, flag("author") || undefined);
-    const withNotes = { ...shared, ...(notes ? { notes } : {}), ...(recap ? { recap: { ...shared.recap, ...recap } } : {}) };
+    const { notes, recap, ...notesLook } = await headless.readNotesFile(flag("notes") || undefined, flag("author") || undefined);
+    const { resolveLook } = await import("../src/bun/themeFlags");
+    const { withLook } = await import("../src/shared/themes");
+    const withNotes = withLook(
+      { ...shared, ...(notes ? { notes } : {}), ...(recap ? { recap: { ...shared.recap, ...recap } } : {}) },
+      resolveLook(themeFlags, notesLook),
+    );
     if (command === "view") {
       // Private view: nothing is uploaded; the data stays in the link's #fragment.
       const url = headless.privateLink(withNotes);
@@ -135,22 +150,26 @@ async function main() {
   console.log("  Your year in AI\n");
 
   if (process.argv.includes("--help") || process.argv.includes("-h")) {
+    const { THEME_IDS } = await import("../src/shared/themes");
     console.log("  Usage: ai-wrapped [command] [options]\n");
     console.log("  Commands:");
     console.log("    (none)                 Open your wrapped in the browser (runs locally)");
     console.log("           [--no-open]     Only print the link");
     console.log("           [--hide-repos]  Show repository names as codes (sharing asks either way)");
+    console.log("           [--theme T]     Start with this theme instead of the one picked last");
     console.log("    stats [--range R]      Print a JSON summary (R: 2026, last7, last30, last90, last365)");
     console.log("          [--out file]     Also write the full wrapped data to a file");
-    console.log("    view [--range R] [--notes file|-] [--no-open]");
+    console.log("    view [--range R] [--notes file|-] [--theme T] [--variant V] [--no-open]");
     console.log("                           Open a private link with your agent's notes (nothing is uploaded)");
-    console.log("    share [--range R] [--notes file|-] [--author name] [--show-repos|--no-repos] [--expires days] [--dry-run]");
+    console.log("    share [--range R] [--notes file|-] [--author name] [--theme T] [--variant V] [--show-repos|--no-repos] [--expires days] [--dry-run]");
     console.log("    prompts --consent [--range R] [--limit 300] [--max-chars 500]");
     console.log("                           Print your typed prompts (JSON lines) for your agent's portrait; only with your OK");
     console.log("                           Publish a share link, optionally with your agent's notes");
     console.log("    skill [install]        Print or install the agent skill (SKILL.md)");
     console.log("  Common: --no-scan (use cached stats), --show-repos (show repository names; hidden by default), --no-repos (leave repositories out),");
-    console.log("          --cloud file (add usage from chat apps or APIs as totals; see ai-wrapped.com/agents.md)\n");
+    console.log("          --cloud file (add usage from chat apps or APIs as totals; see ai-wrapped.com/agents.md)");
+    console.log(`  Look (view, share or no command): --theme ${THEME_IDS.join("|")}, --variant light|dark`);
+    console.log("          Light unless you say dark; classic is dark only. Both win over \"theme\" and \"variant\" in the notes file.\n");
     console.log("  Options:");
     console.log("    --version, -v   Show installed version");
     console.log("    --uninstall     Remove saved stats and settings (~/.ai-wrapped)");
@@ -171,6 +190,10 @@ async function main() {
     return;
   }
 
+  const themeFlags = await readThemeFlags();
+  const { resolveLook } = await import("../src/bun/themeFlags");
+  const look = themeFlags.theme || themeFlags.variant ? resolveLook(themeFlags) : undefined;
+
   // The desktop app from older versions is no longer used.
   const { rm } = await import("node:fs/promises");
   await rm(LEGACY_APP_DIR, { recursive: true, force: true }).catch(() => undefined);
@@ -182,6 +205,7 @@ async function main() {
     scan: !has("no-scan"),
     // Locally names are shown; sharing asks whether to hide them.
     repoNames: has("hide-repos") ? "hide" : "show",
+    look,
   });
 }
 

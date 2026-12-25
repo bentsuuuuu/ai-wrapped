@@ -7,6 +7,7 @@ import { IdleBackdrop } from "../../wrapped/scenes";
 import { canvasToPreviewJpegBase64, renderSummaryCanvas } from "../../wrapped/shareImage";
 import { createShareLink } from "../api";
 import { t, type MessageKey } from "../../wrapped/i18n";
+import { LOOK_PARAM, startLook } from "../localLook";
 import { useDashboardData, type DashboardDateRange } from "../hooks/useDashboardData";
 
 const MAX_SHARE_HASH_LENGTH = 60_000;
@@ -15,7 +16,7 @@ type ShareAction = "link" | "image";
 
 /** Local view only; what gets shared is asked at share time. */
 const SHOW_REPOS_KEY = "aiw-local-repo-names";
-/** The look picked here, as "bentsu-dark"; without one the data decides. */
+/** The look picked here, as "bentsu-dark"; a --theme in the opened link comes first. */
 const THEME_KEY = "aiw-local-theme";
 
 interface Toast {
@@ -89,15 +90,20 @@ const Dashboard = () => {
     });
   }, []);
   const [look, setLook] = useState<Look | null>(() => {
+    let saved: string | null = null;
     try {
-      const saved = localStorage.getItem(THEME_KEY);
-      return saved === null ? null : lookOf(...(saved.split("-") as [string, string?]));
+      saved = localStorage.getItem(THEME_KEY);
     } catch {
-      return null;
+      // Nothing remembered.
     }
+    return startLook(window.location.search, saved);
   });
   const pickLook = useCallback((next: Look) => {
     setLook(next);
+    // A pick replaces the look of the link, also after a reload.
+    const url = new URL(window.location.href);
+    url.searchParams.delete(LOOK_PARAM);
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     try {
       localStorage.setItem(THEME_KEY, `${next.theme}-${next.variant}`);
     } catch {
