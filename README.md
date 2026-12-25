@@ -177,7 +177,7 @@ bun run build      # builds dist/ only
 ### Website and share server
 
 ```bash
-bun run build:site          # builds dist-site/
+bun run build:web           # builds dist-site/, with the offline file and bundle
 bun run server              # serves dist-site and the share API on :3000
 ```
 

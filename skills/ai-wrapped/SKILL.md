@@ -7,7 +7,7 @@ description: Build the user's AI coding "Wrapped" (tokens, spend, models, agents
 
 AI Wrapped reads the session logs that coding agents leave on disk (Claude Code, Codex, Gemini CLI, agy, DeepSeek Harness, Grok, ZCode, Cursor, Copilot, OpenCode, Droid, Amp, Goose, Kimi, Qwen and more) and turns them into story slides. You add a short note to each slide, in your own voice, and publish one link.
 
-Works from any agent harness with a shell. The commands below use `ai-wrapped`, linked from a checkout of this fork with [Bun](https://bun.sh). If the command is missing, run `bun install`, `bun run build` and `bun link` in that checkout (ask the user where it is). Don't use `ai-wrapped@latest` from npm: it's upstream's version, without themes.
+Works from any agent harness with a shell. The commands below use `ai-wrapped`, linked from a checkout of this fork; it needs [Bun](https://bun.sh) and Node.js. If the command is missing, run `bun install`, `bun run build` and `bun link` in that checkout (ask the user where it is). Don't use `ai-wrapped@latest` from npm: it's upstream's version, without themes.
 
 ## 1. Get the stats
 
@@ -233,7 +233,7 @@ ai-wrapped share --range 2026 --no-scan --notes notes.json   # same --cloud as a
 - `--dry-run` validates the notes and shows what each slide will get (unknown backgrounds or styles are dropped), without publishing.
 - `--expires 30` makes the link expire after 30 days. The command also prints (on stderr) how to delete the link; pass that on to the user.
 
-The command prints the link (`https://ai-wrapped.com/s/…`). If the share server is unreachable it prints a longer self-contained `https://ai-wrapped.com/share#…` link; both work.
+The command prints the link (`https://ai-wrapped.com/s/…`). If the share server is unreachable it prints a longer self-contained `https://ai-wrapped.com/share#…` link, which works too. With `AI_WRAPPED_SHARE_ORIGIN` set, both links are on that server, so the longer one only opens once it is up again.
 
 Give the user the link. `ai-wrapped` with no command opens the same stories in the browser, served from the user's own machine.
 
