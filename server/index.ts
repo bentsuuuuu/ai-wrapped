@@ -15,6 +15,7 @@ import { timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
 import { cloudUnit, decodeShareData, encodeShareData, knows, rankCloud, type SharePayload } from "../src/shared/shareData";
+import { CLASSIC, lookOf } from "../src/shared/themes";
 import { convertInput } from "../src/shared/wrappedInput";
 import { requestOrigin } from "./edge";
 import { renderCard } from "./ogCard";
@@ -328,7 +329,11 @@ const renderShare = (
   const { url, image } = page;
   const title = escapeHtml(page.title);
   const description = escapeHtml(page.description);
+  // The page's colour until its script runs. It comes from the list of looks, never from the payload.
+  const data = decodeShareData(page.payload);
+  const look = lookOf(data?.theme, data?.variant);
   return template
+    .replace(/<html\b/, look === CLASSIC ? "<html" : `<html style="--w-base:${look.base}"`)
     .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
     .replace(/<meta name="description"[^>]*>/, `<meta name="description" content="${description}" />`)
     .replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${title}" />`)

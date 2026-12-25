@@ -1,3 +1,5 @@
+import type { Look, LookPalette } from "@shared/themes";
+import { inkOn, mix } from "@shared/contrast";
 import { hexToRgb, type ShaderPalette } from "./shader";
 
 export interface StoryPalette {
@@ -11,9 +13,16 @@ export interface StoryPalette {
   /** Palette as hex, for animated letter fills. */
   hex: [string, string, string, string];
   palette: ShaderPalette;
+  /** Label colour on the accent; unset: the page's --w-on-accent (Classic). */
+  onAccent?: string;
 }
 
-const BASE = hexToRgb("#1c1a1b");
+const BASE = "#1c1a1b";
+
+const fallbackOf = (colors: readonly string[], base: string): string => `radial-gradient(60% 55% at 15% 10%, ${colors[0]}cc 0%, transparent 60%),
+radial-gradient(55% 50% at 90% 20%, ${colors[1]}aa 0%, transparent 60%),
+radial-gradient(60% 55% at 80% 95%, ${colors[2]}aa 0%, transparent 62%),
+radial-gradient(50% 45% at 10% 90%, ${colors[3]}99 0%, transparent 60%), ${base}`;
 
 const storyPalette = (
   id: string,
@@ -22,21 +31,27 @@ const storyPalette = (
   colors: [string, string, string, string],
   coverage: number,
   beams = 0,
+  base = BASE,
 ): StoryPalette => ({
   id,
   accent,
   soft,
   hex: colors,
-  fallback: `radial-gradient(60% 55% at 15% 10%, ${colors[0]}cc 0%, transparent 60%),
-radial-gradient(55% 50% at 90% 20%, ${colors[1]}aa 0%, transparent 60%),
-radial-gradient(60% 55% at 80% 95%, ${colors[2]}aa 0%, transparent 62%),
-radial-gradient(50% 45% at 10% 90%, ${colors[3]}99 0%, transparent 60%), #0c0b10`,
+  fallback: fallbackOf(colors, "#0c0b10"),
   palette: {
     colors: colors.map(hexToRgb) as ShaderPalette["colors"],
     coverage,
-    base: BASE,
+    base: hexToRgb(base),
     beams,
   },
+});
+
+/** A Theme's Story Palette, with the parts its data leaves out. */
+export const storyPaletteOf = ({ id, accent, soft, colors }: LookPalette, look: Look): StoryPalette => ({
+  ...storyPalette(id, accent, soft, [...colors], 0.52, 0, look.base),
+  // At the strength the contrast gate checks: printed text sits right on this.
+  fallback: fallbackOf(colors.map((color) => mix(color, look.base, look.intensity)), look.base),
+  onAccent: inkOn(accent, look),
 });
 
 // Heat ramps: [warm, rim, cool, core]. "prism" is the Wrapped 2026 thermal look;

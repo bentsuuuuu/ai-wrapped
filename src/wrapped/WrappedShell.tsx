@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SharePayload } from "@shared/shareData";
-import { CLASSIC } from "@shared/themes";
+import { lookOf } from "@shared/themes";
 import WrappedStories, { scenePalette, storyDefs, type RepoControls } from "./WrappedStories";
+import { useLook } from "./look";
 import { LogoMark } from "./primitives";
 import { CrystalBall, SceneBackdrop, type SceneCenter } from "./scenes";
 import { STORY_PALETTES } from "./palettes";
@@ -63,7 +64,9 @@ const WrappedShell = ({ data, actions, outro, only, instant, logoHref, repos }: 
   // written in it), else the browser's.
   const locale = resolveLocale(data.notes?.lang);
   setLocale(locale);
-  const look = CLASSIC;
+  const look = lookOf(data.theme, data.variant);
+  // Before the effects below: they measure text in the Look's font.
+  useLook(look);
   const defs = useMemo(() => storyDefs(data, look, only), [data, only, look, locale]);
   // Start screen: one tap turns the sound on (phones need it) and starts the stories.
   const [gate, setGate] = useState(() => !instant);

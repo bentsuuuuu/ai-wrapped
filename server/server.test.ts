@@ -44,10 +44,7 @@ beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "aiw-server-"));
   const staticDir = join(dir, "site");
   await Bun.write(join(staticDir, "index.html"), "<html>landing</html>");
-  await Bun.write(
-    join(staticDir, "share", "index.html"),
-    '<html><head><title>AI Wrapped</title><meta name="description" content="x" /><meta property="og:title" content="x" /><meta property="og:description" content="x" /><meta property="og:image" content="x" /><!--share-data--></head></html>',
-  );
+  await Bun.write(join(staticDir, "share", "index.html"), Bun.file(join(import.meta.dir, "../src/site/share/index.html")));
   await Bun.write(join(staticDir, "demo.txt"), encodeShareData(payload));
   proc = Bun.spawn(["bun", join(import.meta.dir, "index.ts")], {
     env: { ...process.env, PORT: String(PORT), HOST: "127.0.0.1", DATA_DIR: join(dir, "data"), STATIC_DIR: staticDir, PUBLIC_ORIGIN: ORIGIN },
@@ -90,6 +87,22 @@ test("creates a short link, dedupes, and serves the payload", async () => {
   expect(html).toContain("2026 Wrapped");
   expect(html).toContain("window.__AIW_SHARE__=");
   expect(html).not.toContain("</script><script>alert(1)");
+});
+
+test("a light share is light before its script runs", async () => {
+  const open = async (fields: object) => {
+    const { id } = (await (await post({ payload: encodeShareData({ ...payload, ...fields } as SharePayload) })).json()) as { id: string };
+    return (await fetch(`${ORIGIN}/s/${id}`)).text();
+  };
+  const light = await open({ theme: "bentsu", variant: "light" });
+  // <body> shows the colour of <html>, and that is the look's paper.
+  expect(light).toContain("html{background:var(--w-base,#0c0b10)}body{background:transparent;");
+  expect(light).toContain('<html style="--w-base:#f5f3ef" lang="en">');
+
+  // Only looks from the list reach the page: anything else leaves it as Classic.
+  for (const fields of [{}, { theme: "classic" }, { theme: 'x"><script>alert(2)</script>' }, { theme: "bentsu", variant: "red;}" }]) {
+    expect(await open(fields)).toContain('<html lang="en">');
+  }
 });
 
 test("rejects invalid payloads and unknown ids", async () => {

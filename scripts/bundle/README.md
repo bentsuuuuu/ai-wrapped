@@ -21,4 +21,5 @@ Nothing here talks to the network. The HTML file inlines its code, styles and
 font; music is synthesized in the browser.
 
 Licenses: AI Wrapped is MIT (`LICENSE`). Archivo font: SIL OFL 1.1 (`OFL.txt`).
+Theme fonts Zen Maru Gothic, IBM Plex Sans, Fredoka and Geist: SIL OFL 1.1 (`OFL-*.txt`).
 Backgrounds and text effects from React Bits (`REACT-BITS-LICENSE.md`).

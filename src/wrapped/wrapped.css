@@ -2,6 +2,8 @@
    Dark base, liquid shader field behind everything, wide heavy display type,
    one accent per story. */
 
+@import "./fonts.css";
+
 @font-face {
   font-family: "Archivo Wrapped";
   font-style: normal;
@@ -117,7 +119,7 @@ body {
 .w-display {
   font-family: var(--w-font-display);
   font-stretch: 125%;
-  font-weight: 800;
+  font-weight: var(--w-display-weight, 800);
   letter-spacing: -0.035em;
   line-height: 0.92;
   margin: 0;
@@ -284,8 +286,9 @@ html.w-snap-soft {
 .w-stat-value {
   display: block;
   margin-top: 0.4rem;
+  font-family: var(--w-font-display);
   font-stretch: 125%;
-  font-weight: 800;
+  font-weight: var(--w-display-weight, 800);
   font-size: clamp(1.6rem, 2.8vw, 2.4rem);
   letter-spacing: -0.03em;
   line-height: 1;
@@ -530,6 +533,11 @@ html.w-snap-soft {
   outline: none;
 }
 
+/* The arrow is an image, which cannot read var(--w-text). */
+[data-variant="light"] .w-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 20 20' fill='%23262024'%3E%3Cpath d='M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.1 1.02l-4.25 4.5a.75.75 0 0 1-1.1 0l-4.25-4.5a.75.75 0 0 1 .02-1.06z'/%3E%3C/svg%3E"), none;
+}
+
 .w-select:focus-visible,
 .w-pill:focus-visible,
 .w-segment button:focus-visible {
@@ -570,12 +578,18 @@ html.w-snap-soft {
   backdrop-filter: blur(16px);
 }
 
+/* A Theme's bar has the corners of its panels. */
+[data-theme] .w-topbar-inner {
+  border-radius: var(--w-radius);
+}
+
 .w-logo {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
+  font-family: var(--w-font-display);
   font-stretch: 125%;
-  font-weight: 800;
+  font-weight: var(--w-display-weight, 800);
   font-size: 0.95rem;
   letter-spacing: -0.02em;
   color: var(--w-text);
@@ -820,6 +834,15 @@ html.w-snap-soft {
 .w-word > .w-fill-pearl {
   padding-bottom: 0.24em;
   margin-bottom: -0.24em;
+}
+
+/* The tight tracking leaves a word's box narrower than its last letter. Theme fonts have little space
+   beside their letters, so give the mask and the fill the same room on the right as below. */
+[data-theme] .w-word,
+[data-theme] .w-word > .w-fill,
+[data-theme] .w-word > .w-fill-pearl {
+  padding-right: 0.08em;
+  margin-right: -0.08em;
 }
 
 .w-word > span {
@@ -1091,6 +1114,16 @@ html.w-calm .w-scroll {
     linear-gradient(115deg, var(--w-tint), var(--w-pearl) 50%, var(--w-tint));
 }
 
+/* A Theme's palette colours suit backdrops and vanish inside letters, so its letters drift between
+   the accent and the text colour, the two the contrast gate checks on every backdrop. */
+[data-theme] .w-fill,
+[data-theme] .w-fill-pearl {
+  --w-c0: var(--w-accent);
+  --w-c1: var(--w-text);
+  --w-c2: color-mix(in srgb, var(--w-accent) 60%, var(--w-text));
+  --w-c3: color-mix(in srgb, var(--w-accent) 60%, var(--w-text));
+}
+
 /* Soft halo behind big type, like a glowing horizon. */
 .w-halo {
   filter: drop-shadow(0 0 28px color-mix(in srgb, var(--w-accent) 35%, transparent));
@@ -1239,6 +1272,16 @@ html.w-deck-lock body {
   inset: 0;
   z-index: 100;
   background: radial-gradient(80% 70% at 40% 50%, rgba(var(--w-scrim-rgb), 0.5) 0%, rgba(var(--w-scrim-rgb), 0.12) 75%, rgba(var(--w-scrim-rgb), 0) 100%);
+}
+
+/* A Theme's texture: over the backdrop, under the text. */
+[data-theme] .w-scenes::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 101;
+  pointer-events: none;
+  background: var(--w-texture, none);
 }
 
 /* The summary's glass ball sits inside the halo's dark disc. */
@@ -1403,7 +1446,7 @@ html.w-deck-lock body {
 
 .w-podium-share {
   font-family: var(--w-font-display);
-  font-weight: 800;
+  font-weight: var(--w-display-weight, 800);
   font-stretch: 125%;
   font-size: clamp(1.5rem, 3vw, 2.4rem);
   line-height: 1.1;
@@ -1438,7 +1481,7 @@ html.w-deck-lock body {
 
 .w-podium-place {
   font-family: var(--w-font-display);
-  font-weight: 800;
+  font-weight: var(--w-display-weight, 800);
   font-stretch: 125%;
   font-size: clamp(1.6rem, 3vw, 2.4rem);
   line-height: 1;
@@ -1516,7 +1559,7 @@ html.w-deck-lock body {
 .w-repo-plain {
   display: block;
   font-family: var(--w-font-display);
-  font-weight: 700;
+  font-weight: var(--w-display-weight, 700);
   font-size: 1.4rem;
   line-height: 2.75rem;
   white-space: nowrap;
@@ -1527,7 +1570,7 @@ html.w-deck-lock body {
 .w-repo-plain-big {
   font-size: clamp(2.5rem, 6vw, 4.5rem);
   line-height: clamp(5.5rem, 12vw, 9rem);
-  font-weight: 800;
+  font-weight: var(--w-display-weight, 800);
 }
 
 .w-repo-list {

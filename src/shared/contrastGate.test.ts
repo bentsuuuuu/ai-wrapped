@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { contrast, mix } from "./contrast";
+import { lookVars } from "../wrapped/look";
+import { contrast, inkOn, mix } from "./contrast";
 import { CLASSIC } from "./themes";
 import { LOOKS } from "./themes.generated";
 
@@ -16,6 +17,7 @@ for (const look of LOOKS) {
     const { base, text, card } = look;
     const palettes = look.palettes ?? [];
     expect(palettes).toHaveLength(3);
+    const vars = lookVars(look);
     const failures: string[] = [];
     const check = (pair: string, fg: string, bg: string, min: number) => {
       const ratio = contrast(fg, bg);
@@ -31,9 +33,9 @@ for (const look of LOOKS) {
         check(`${palette.id}: text on backdrop`, text, backdrop, BODY);
         check(`${palette.id}: accent on backdrop`, palette.accent, backdrop, LARGE);
         for (const ink of ["text", "muted", "faint"] as const) check(`${palette.id}: ${ink} on panel`, look[ink], panel, BODY);
+        for (const name of ["--w-good", "--w-warn"]) check(`${palette.id}: ${name} on panel`, vars[name] ?? "", panel, BODY);
       }
-      const onAccent = contrast(text, palette.accent) > contrast(base, palette.accent) ? text : base;
-      check(`${palette.id}: label on accent`, onAccent, palette.accent, BODY);
+      check(`${palette.id}: label on accent`, inkOn(palette.accent, look), palette.accent, BODY);
       check(`${palette.id}: soft on base`, palette.soft, base, BODY);
     }
     check("root accent on base", palettes[0]?.accent ?? "", base, BODY);
