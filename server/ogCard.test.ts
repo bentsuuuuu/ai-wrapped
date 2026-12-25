@@ -109,6 +109,28 @@ for (const look of LOOKS) {
     expect(new Set(images).size).toBe(4);
   });
 
+  test(`${look.name} ${look.variant}: the texture is behind the card, not on it`, async () => {
+    const svg = cardSvg(longest(NAMES.turkish, look));
+    const plain = svg.replace(/<pattern id="texture".*?<\/pattern><rect [^>]*>/, "");
+    expect(plain === svg).toBe(look.texture === "none");
+    if (plain === svg) return;
+    await renderCard(longest(NAMES.turkish, look));
+    const [a, b] = [svg, plain].map((source) => new Resvg(source, { font: { loadSystemFonts: false } }).render().pixels);
+    let around = 0;
+    let onCard = 0;
+    for (let i = 0; i < a!.length; i += 4) {
+      const step = [0, 1, 2].map((c) => a![i + c]! - b![i + c]!);
+      if (step.every((d) => d === 0)) continue;
+      const [x, y] = [(i / 4) % 1200, Math.floor(i / 4 / 1200)];
+      if (x > 70 && x < 1130 && y > 70 && y < 560) onCard += 1;
+      else around += 1;
+      // The grid never lightens a light backdrop or darkens a dark one.
+      if (look.texture === "grid" && step.some((d) => (look.variant === "light" ? d > 0 : d < 0))) throw new Error(`wrong way at ${x},${y}`);
+    }
+    expect(onCard).toBe(0);
+    expect(around).toBeGreaterThan(1000);
+  });
+
   test(`${look.name} ${look.variant}: the card renders and its text stays inside`, async () => {
     const data = longest(NAMES.turkish, look);
     const png = await renderCard(data);

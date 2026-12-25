@@ -79,6 +79,9 @@ export interface CardColors {
 /** How strongly the type badge is filled with its own colour. */
 export const BADGE_TINT = 0.16;
 
+/** Colour fields behind the card: centre x, centre y and radius, in % of its width and height. */
+export const CARD_FIELDS = [[18, 22, 55], [85, 18, 50], [62, 92, 55], [8, 95, 45]] as const;
+
 /** The card's colours: from its type in Classic, from the Theme otherwise. */
 export const cardColors = (data: SharePayload, look: Look): CardColors => {
   if (!look.frame || !look.titleGradient) {

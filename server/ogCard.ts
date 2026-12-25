@@ -7,9 +7,10 @@
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import { cloudUnit, knows, rankCloud, type SharePayload } from "../src/shared/shareData";
 import { brandForAgent, brandForModel, brandPath, type BrandId } from "../src/shared/brands";
-import { BADGE_TINT, CARD_TYPE_LABELS, cardColors, cardInk, cardStyle, RARITY_LABELS } from "../src/shared/cardStyle";
+import { BADGE_TINT, CARD_FIELDS, CARD_TYPE_LABELS, cardColors, cardInk, cardStyle, RARITY_LABELS } from "../src/shared/cardStyle";
 import { alpha } from "../src/shared/contrast";
 import { logoColor } from "../src/shared/lookColors";
+import { textureBlend, textureTile } from "../src/shared/texture";
 import { CLASSIC, lookOf, type Look } from "../src/shared/themes";
 import { type AwFace, fontAttrs, fontsFor } from "./cardFonts";
 
@@ -114,6 +115,11 @@ export const cardSvg = (data: SharePayload, titleWidth?: number | null, measure?
   const fields: Array<readonly [string, number]> = palette
     ? palette.colors.map((color) => [color, look.intensity] as const)
     : [[c1, 0.9], [c2, 0.85], [c3, 0.7], [c1, 0.6]];
+  // Over the fields, under the card: its face is opaque.
+  const tile = textureTile(look);
+  const texture = tile
+    ? `<pattern id="texture" width="${tile.size}" height="${tile.size}" patternUnits="userSpaceOnUse"><image width="${tile.size}" height="${tile.size}" href="${esc(tile.href)}"/></pattern><rect width="${W}" height="${H}" fill="url(#texture)" style="mix-blend-mode:${textureBlend(look)}"/>`
+    : "";
   const radius = classic ? 32 : look.radiusPanel;
   const typeLabel = CARD_TYPE_LABELS[card.type].toUpperCase();
   const rarityLabel = RARITY_LABELS[card.rarity - 1].toUpperCase();
@@ -167,10 +173,7 @@ export const cardSvg = (data: SharePayload, titleWidth?: number | null, measure?
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   <defs>
-    <radialGradient id="a" cx="18%" cy="22%" r="55%"><stop offset="0" stop-color="${fields[0][0]}"/><stop offset="1" stop-color="${fields[0][0]}" stop-opacity="0"/></radialGradient>
-    <radialGradient id="b" cx="85%" cy="18%" r="50%"><stop offset="0" stop-color="${fields[1][0]}"/><stop offset="1" stop-color="${fields[1][0]}" stop-opacity="0"/></radialGradient>
-    <radialGradient id="c" cx="62%" cy="92%" r="55%"><stop offset="0" stop-color="${fields[2][0]}"/><stop offset="1" stop-color="${fields[2][0]}" stop-opacity="0"/></radialGradient>
-    <radialGradient id="d" cx="8%" cy="95%" r="45%"><stop offset="0" stop-color="${fields[3][0]}"/><stop offset="1" stop-color="${fields[3][0]}" stop-opacity="0"/></radialGradient>
+    ${CARD_FIELDS.map(([cx, cy, r], i) => `<radialGradient id="${"abcd"[i]}" cx="${cx}%" cy="${cy}%" r="${r}%"><stop offset="0" stop-color="${fields[i][0]}"/><stop offset="1" stop-color="${fields[i][0]}" stop-opacity="0"/></radialGradient>`).join("\n    ")}
     <linearGradient id="t" x1="0" y1="0" x2="1" y2="0">${title.map((color, i) => `<stop offset="${i / (title.length - 1)}" stop-color="${color}"/>`).join("")}</linearGradient>
     <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="0.5" stop-color="${c2}"/><stop offset="1" stop-color="${c3}"/></linearGradient>
     <filter id="glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="9"/></filter>
@@ -179,7 +182,7 @@ export const cardSvg = (data: SharePayload, titleWidth?: number | null, measure?
   <rect width="${W}" height="${H}" fill="url(#a)" opacity="${fields[0][1]}"/>
   <rect width="${W}" height="${H}" fill="url(#b)" opacity="${fields[1][1]}"/>
   <rect width="${W}" height="${H}" fill="url(#c)" opacity="${fields[2][1]}"/>
-  <rect width="${W}" height="${H}" fill="url(#d)" opacity="${fields[3][1]}"/>
+  <rect width="${W}" height="${H}" fill="url(#d)" opacity="${fields[3][1]}"/>${texture}
   <rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="${radius}" fill="none" stroke="url(#frame)" stroke-width="6" filter="url(#glow)" opacity="0.9"/>
   <rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="${radius}" fill="${alpha(look.card.face, look.card.faceAlpha)}" stroke="url(#frame)" stroke-width="3"/>
   <rect x="${inner}" y="${cy + 24}" width="${typeWidth}" height="30" rx="${Math.min(15, look.radiusControl)}" fill="${badge}" fill-opacity="${BADGE_TINT}" stroke="${badge}" stroke-opacity="0.75"/>

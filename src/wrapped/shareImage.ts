@@ -2,8 +2,9 @@
 // Shader still in the background, wide display type on a dark card.
 
 import type { SharePayload } from "@shared/shareData";
-import { cardColors, cardInk } from "@shared/cardStyle";
+import { CARD_FIELDS, cardColors, cardInk } from "@shared/cardStyle";
 import { alpha } from "@shared/contrast";
+import { textureBlend, textureTile } from "@shared/texture";
 import { CLASSIC, lookOf, type Look } from "@shared/themes";
 import { STORY_PALETTES, storyPaletteOf } from "./palettes";
 import { renderShaderStill, seedFromString } from "./shader";
@@ -68,6 +69,35 @@ const fitText = (ctx: Ctx, text: string, maxWidth: number): string => {
   return `${out}…`;
 };
 
+/** The Look's texture over what is drawn so far. */
+const drawTexture = async (ctx: Ctx, look: Look, scale: number) => {
+  const texture = textureTile(look);
+  if (!texture) return;
+  try {
+    const image = new Image();
+    image.src = texture.href;
+    await image.decode();
+    // Drawn at the canvas's own resolution: a pattern would enlarge the image's pixels.
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = texture.size * scale;
+    const tileCtx = tile.getContext("2d");
+    tileCtx?.drawImage(image, 0, 0, tile.width, tile.height);
+    // Throws in a browser that would then refuse to save the picture.
+    tileCtx?.getImageData(0, 0, 1, 1);
+    const pattern = ctx.createPattern(tile, "repeat");
+    if (!pattern) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const blend = textureBlend(look);
+    ctx.globalCompositeOperation = blend === "normal" ? "source-over" : blend;
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.restore();
+  } catch {
+    // The picture is fine without it.
+  }
+};
+
 const shortDate = (value: string): string => {
   const parsed = Date.parse(`${value}T00:00:00Z`);
   if (Number.isNaN(parsed)) return value;
@@ -113,13 +143,26 @@ export const renderSummaryCanvas = async (data: SharePayload): Promise<HTMLCanva
 
   const storyPalette = look.palettes?.[0] ? storyPaletteOf(look.palettes[0], look) : STORY_PALETTES.prism;
   const seed = seedFromString(`${data.dateFrom}:${data.dateTo}:${Math.round(data.totalTokens)}`);
-  const field = renderShaderStill(IMAGE_WIDTH, IMAGE_HEIGHT, storyPalette.palette, seed, 18);
+  // The shader shades towards black, which turns light paper a murky grey: light looks get the preview card's fields.
+  const light = look.variant === "light";
+  const field = light ? null : renderShaderStill(IMAGE_WIDTH, IMAGE_HEIGHT, storyPalette.palette, seed, 18);
   if (!classic) {
     ctx.fillStyle = look.base;
     ctx.fillRect(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
     ctx.globalAlpha = look.intensity;
   }
-  if (field) {
+  if (light) {
+    CARD_FIELDS.forEach(([x, y, r], i) => {
+      ctx.save();
+      ctx.scale(IMAGE_WIDTH / 100, IMAGE_HEIGHT / 100);
+      const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
+      gradient.addColorStop(0, storyPalette.hex[i]);
+      gradient.addColorStop(1, `${storyPalette.hex[i]}00`);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 100, 100);
+      ctx.restore();
+    });
+  } else if (field) {
     ctx.drawImage(field, 0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
   } else if (!classic) {
     ctx.fillStyle = linear(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT, storyPalette.hex);
@@ -133,13 +176,15 @@ export const renderSummaryCanvas = async (data: SharePayload): Promise<HTMLCanva
     ctx.fillRect(0, 0, IMAGE_WIDTH, IMAGE_HEIGHT);
   }
 
+  ctx.globalAlpha = 1;
+  await drawTexture(ctx, look, scale);
+
   // Card
   const pad = 40;
   const cardX = pad;
   const cardY = pad;
   const cardW = IMAGE_WIDTH - pad * 2;
   const cardH = IMAGE_HEIGHT - pad * 2;
-  ctx.globalAlpha = 1;
   roundRect(ctx, cardX, cardY, cardW, cardH, classic ? 32 : look.radiusPanel);
   ctx.fillStyle = classic ? "rgba(12, 11, 16, 0.86)" : alpha(card.face, card.faceAlpha);
   ctx.fill();

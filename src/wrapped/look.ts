@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import { inkOn, readable } from "@shared/contrast";
 import { worstPanel } from "@shared/lookColors";
+import { textureBlend } from "@shared/texture";
 import { CLASSIC, type Look } from "@shared/themes";
 
 /** After a Theme's own font: scripts it lacks fall through to today's stack (--w-font in wrapped.css). */
@@ -62,8 +63,7 @@ export const lookVars = (look: Look): Record<string, string> => {
     "--w-radius-pill": `${look.radiusControl}px`,
     "--w-shadow-strength": look.variant === "light" ? "0.35" : "1",
     ...(look.textureValue ? { "--w-texture": look.textureValue } : {}),
-    // Grid lines only show where the backdrop is close to the paper, never as light lines on a dark colour.
-    ...(look.texture === "grid" ? { "--w-texture-blend": look.variant === "light" ? "darken" : "lighten" } : {}),
+    ...(textureBlend(look) !== "normal" ? { "--w-texture-blend": textureBlend(look) } : {}),
   };
 };
 
