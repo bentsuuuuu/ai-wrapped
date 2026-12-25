@@ -515,6 +515,7 @@ const SideRays = ({
       if (!gl.isContextLost()) {
         gl.deleteVertexArray(vao);
         gl.deleteProgram(shader.program);
+        if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
       }
     };
   }, [generation]);
