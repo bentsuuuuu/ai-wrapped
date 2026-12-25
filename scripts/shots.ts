@@ -18,8 +18,8 @@ import { storyDefs, type StoryDef } from "../src/wrapped/WrappedStories";
 const root = join(import.meta.dir, "..");
 const shotsDir = join(root, ".shots");
 const noiseFile = join(shotsDir, "noise.json");
-const T0 = Date.parse("2026-01-15T12:00:00Z");
-const VIEWPORTS = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
+export const T0 = Date.parse("2026-01-15T12:00:00Z");
+export const VIEWPORTS = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
 /** Pages captured at once. More is not faster on an M2: the GPU is the limit. */
 const WORKERS = 4;
 const MAX_LOADS = 6;
@@ -39,7 +39,7 @@ type Noise = Record<string, { class: "exact" | "noisy" | "unstable" } & Diff>;
 const cleanups: Array<() => unknown> = [];
 let cleaning: Promise<void> | undefined;
 /** Safe to call twice (Ctrl-C while already finishing): both callers wait for the same work. */
-const cleanup = () =>
+export const cleanup = () =>
   (cleaning ??= (async () => {
     for (let undo = cleanups.pop(); undo; undo = cleanups.pop()) {
       try {
@@ -77,7 +77,7 @@ const localChromium = (): string | undefined => {
   return binary && join(copy, binary);
 };
 
-const launch = async (): Promise<Browser> => {
+export const launch = async (): Promise<Browser> => {
   const browser = await chromium.launch({
     executablePath: localChromium(),
     args: [...(process.platform === "darwin" ? ["--use-angle=metal"] : []), "--enable-gpu", "--ignore-gpu-blocklist", "--disable-gpu-vsync", "--disable-frame-rate-limit"],
@@ -91,14 +91,14 @@ const launch = async (): Promise<Browser> => {
 
 /* ---- capture ---- */
 
-const listLazyChunks = (): string[] =>
+export const listLazyChunks = (): string[] =>
   readdirSync(join(root, "src/wrapped/rb"))
     .filter((file) => file.endsWith(".tsx"))
     .concat("BotAvatar.tsx")
     .flatMap((file) => [...new Bun.Glob(`assets/${basename(file, ".tsx")}-*.js`).scanSync(join(root, "dist-site"))])
     .map((file) => `/${file}`);
 
-const startServer = async (): Promise<string> => {
+export const startServer = async (): Promise<string> => {
   const site = join(root, "dist-site/index.html");
   const built = existsSync(site) ? statSync(site).mtimeMs : 0;
   for (const file of [...new Bun.Glob("src/**/*").scanSync(root), "vite.site.config.ts", "package.json", "bun.lock"]) {
@@ -172,7 +172,7 @@ const freeze = (t0: number) => {
   });
 };
 
-interface ShotPage {
+export interface ShotPage {
   page: Page;
   /** Moves the frozen clock in 100 ms jumps, letting the real browser catch up after each one. */
   step: (ms: number) => Promise<void>;
@@ -181,7 +181,7 @@ interface ShotPage {
   click: (selector: string, index?: number) => Promise<void>;
 }
 
-const openPage = async (browser: Browser, viewport: { width: number; height: number }, lazyChunks: string[]): Promise<ShotPage> => {
+export const openPage = async (browser: Browser, viewport: { width: number; height: number }, lazyChunks: string[]): Promise<ShotPage> => {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: "dark", reducedMotion: "no-preference", locale: "en-US", timezoneId: "UTC" });
   const page = await context.newPage();
   page.setDefaultTimeout(20_000);
@@ -563,16 +563,18 @@ const compare = async (a: string, b: string) => {
   if (failures > 0) process.exitCode = 1;
 };
 
-const args = process.argv.slice(2);
-const dirs = args.filter((arg) => !arg.startsWith("--")).map((arg) => resolve(arg));
-try {
-  if (args[0] === "--compare" && dirs.length === 2) await compare(dirs[0], dirs[1]);
-  else if (args[0] === "--noise" && dirs.length >= 2) await measureNoise(dirs);
-  else if (args.length === 1 && dirs.length === 1) await capture(dirs[0]);
-  else throw new Error("usage: shots.ts <out-dir> | --noise <dir> <dir> [...] | --compare <a> <b>");
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-} finally {
-  await cleanup();
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  const dirs = args.filter((arg) => !arg.startsWith("--")).map((arg) => resolve(arg));
+  try {
+    if (args[0] === "--compare" && dirs.length === 2) await compare(dirs[0], dirs[1]);
+    else if (args[0] === "--noise" && dirs.length >= 2) await measureNoise(dirs);
+    else if (args.length === 1 && dirs.length === 1) await capture(dirs[0]);
+    else throw new Error("usage: shots.ts <out-dir> | --noise <dir> <dir> [...] | --compare <a> <b>");
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  } finally {
+    await cleanup();
+  }
 }
