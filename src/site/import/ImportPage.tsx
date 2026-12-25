@@ -21,11 +21,18 @@ type View =
 const EXAMPLE_URL = "/examples/chatgpt-partial.json";
 const TOKENS_KEY = "aiw-delete-tokens";
 
-const rememberToken = (id: string, token: string) => {
+const savedTokens = (): Record<string, string> => {
   try {
-    const all = JSON.parse(localStorage.getItem(TOKENS_KEY) ?? "{}") as Record<string, string>;
-    all[id] = token;
-    localStorage.setItem(TOKENS_KEY, JSON.stringify(all));
+    return (JSON.parse(localStorage.getItem(TOKENS_KEY) ?? "{}") as Record<string, string> | null) ?? {};
+  } catch {
+    return {};
+  }
+};
+
+/** Keeps the link's delete token, or forgets it when there is none. */
+const saveToken = (id: string, token?: string) => {
+  try {
+    localStorage.setItem(TOKENS_KEY, JSON.stringify({ ...savedTokens(), [id]: token }));
   } catch {
     // Not kept; the link can still be deleted from this page while it's open.
   }
@@ -46,7 +53,9 @@ const ImportPage = () => {
   const [confirming, setConfirming] = useState(false);
   const [keepDays, setKeepDays] = useState<0 | 30 | 7>(0);
   const [busy, setBusy] = useState(false);
+  // The link of the wrapped on screen, and every link made since the page opened.
   const [published, setPublished] = useState<Published | null>(null);
+  const [links, setLinks] = useState<Published[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -106,8 +115,11 @@ const ImportPage = () => {
       });
       const body = (await response.json().catch(() => ({}))) as Published & { error?: string };
       if (!response.ok || !body.url) throw new Error(body.error ?? `HTTP ${response.status}`);
-      if (body.deleteToken) rememberToken(body.id, body.deleteToken);
-      setPublished(body);
+      if (body.deleteToken) saveToken(body.id, body.deleteToken);
+      // Publishing the same wrapped again returns its first link, without the token.
+      const link = { ...body, deleteToken: body.deleteToken ?? links.find(({ id }) => id === body.id)?.deleteToken ?? savedTokens()[body.id] };
+      setPublished(link);
+      setLinks((all) => [...all.filter(({ id }) => id !== link.id), link]);
       setConfirming(false);
     } catch (error) {
       setNotice(t("import.failed", { error: error instanceof Error ? error.message : "" }));
@@ -116,13 +128,15 @@ const ImportPage = () => {
     }
   };
 
-  const remove = async () => {
-    if (!published?.deleteToken) return;
+  const remove = async (link: Published) => {
+    if (!link.deleteToken) return;
     setBusy(true);
     try {
-      const response = await fetch(`/api/share/${published.id}`, { method: "DELETE", headers: { "x-delete-token": published.deleteToken } });
+      const response = await fetch(`/api/share/${link.id}`, { method: "DELETE", headers: { "x-delete-token": link.deleteToken } });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      setPublished(null);
+      saveToken(link.id);
+      setLinks((all) => all.filter(({ id }) => id !== link.id));
+      setPublished((current) => (current?.id === link.id ? null : current));
       setNotice(t("import.deleted"));
     } catch (error) {
       setNotice(t("import.failed", { error: error instanceof Error ? error.message : "" }));
@@ -134,8 +148,11 @@ const ImportPage = () => {
   // The HTML file is made from the input and the link from the payload. A published link keeps its theme.
   const pickLook = (look: Look) => {
     if (view.kind !== "preview" || busy) return;
+    const input = view.input ? withLook(view.input, look) : view.input;
     setPublished(null);
-    setView({ ...view, payload: withLook(view.payload, look), input: view.input ? withLook(view.input, look) : view.input });
+    setView({ ...view, payload: withLook(view.payload, look), input });
+    // Edit and Preview start from the text.
+    if (input) setText(JSON.stringify(input, null, 2));
   };
 
   const saveHtml = async () => {
@@ -148,6 +165,30 @@ const ImportPage = () => {
   };
 
   setLocale(view.kind === "preview" ? resolveLocale(view.payload.notes?.lang) : browserLocale());
+
+  const earlier = links.filter(({ id }) => id !== published?.id);
+  const earlierLinks =
+    earlier.length > 0 ? (
+      <ul className="flex flex-col gap-3" data-earlier-links>
+        {earlier.map((link) => (
+          <li key={link.id} className="flex flex-wrap items-center gap-3">
+            <a className="w-muted break-all underline" href={link.url} target="_blank" rel="noreferrer">
+              {link.url}
+            </a>
+            {link.deleteToken ? (
+              <button type="button" className="w-pill" disabled={busy} aria-label={`${t("import.delete")}: ${link.url}`} onClick={() => void remove(link)}>
+                {t("import.delete")}
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    ) : null;
+  const toast = notice ? (
+    <div className="w-toast" role="status" onClick={() => setNotice(null)}>
+      {notice.startsWith("http") ? <a href={notice}>{notice}</a> : notice}
+    </div>
+  ) : null;
 
   if (view.kind === "edit") {
     return (
@@ -207,10 +248,12 @@ const ImportPage = () => {
               }}
             />
           </div>
+          {earlierLinks}
           <p className="w-label">
             <a href="/agents.md">agents.md</a> · <a href="/schema.json">schema.json</a>
           </p>
         </main>
+        {toast}
       </>
     );
   }
@@ -244,7 +287,7 @@ const ImportPage = () => {
                     {t("import.copy")}
                   </button>
                   {published.deleteToken ? (
-                    <button type="button" className="w-pill" disabled={busy} onClick={() => void remove()}>
+                    <button type="button" className="w-pill" disabled={busy} onClick={() => void remove(published)}>
                       {t("import.delete")}
                     </button>
                   ) : null}
@@ -261,6 +304,7 @@ const ImportPage = () => {
             <button type="button" className="w-pill h-12 justify-center" onClick={() => void saveHtml()}>
               {t("import.download")}
             </button>
+            {earlierLinks}
           </div>
         }
       />
@@ -290,11 +334,7 @@ const ImportPage = () => {
           </div>
         </div>
       ) : null}
-      {notice ? (
-        <div className="w-toast" role="status" onClick={() => setNotice(null)}>
-          {notice.startsWith("http") ? <a href={notice}>{notice}</a> : notice}
-        </div>
-      ) : null}
+      {toast}
     </>
   );
 };

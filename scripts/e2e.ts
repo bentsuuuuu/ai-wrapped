@@ -8,12 +8,13 @@
 //     with the network blocked: renders, animates, plays music, makes no requests.
 //  3. The theme picker on the import page: the pick reaches the page, the link, its
 //     preview image and the saved HTML file; an earlier link keeps its theme, and
-//     nobody who opens a link or a file gets a picker.
+//     nobody who opens a link or a file gets a picker. Every link made on the page
+//     keeps its delete button, and a pick survives Edit and Preview.
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, devices, type Page } from "playwright";
+import { chromium, devices, type Locator, type Page } from "playwright";
 import { compressedImportLink } from "../src/shared/wrappedInput";
 
 const root = join(import.meta.dir, "..");
@@ -165,8 +166,9 @@ try {
   const makerErrors: string[] = [];
   maker.on("pageerror", (error) => makerErrors.push(error.message));
   const themeOf = (target: Page) => target.evaluate(() => `${document.documentElement.dataset.theme}-${document.documentElement.dataset.variant}`);
-  const publishTheme = async () => {
+  const publishTheme = async (days = "0") => {
     await maker.locator(".w-topbar .w-pill-solid").click();
+    await maker.locator(".w-import-select").selectOption(days);
     await maker.locator(".w-dialog .w-pill-solid").click();
     await maker.locator(".w-dialog").waitFor({ state: "detached" });
     return (await maker.locator(".w-import-link").textContent()) ?? "";
@@ -220,6 +222,48 @@ try {
   const second = await publishTheme();
   check("publishing again gives a new link", second !== first && second.includes("/s/"), second);
   check("each link keeps its own theme", (await visit(second)).theme === "pigrabb-light" && (await visit(first)).theme === "bentsu-dark");
+
+  // Every link made on this page can still be deleted, one at a time.
+  const earlier = maker.locator("[data-earlier-links] li");
+  const deletable = (row: Locator) => row.getByRole("button", { name: "Delete link" }).count();
+  const rowOf = (url: string) => earlier.filter({ hasText: url });
+  const tokens = () => maker.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("aiw-delete-tokens") ?? "{}")).sort());
+  const idOf = (url: string) => url.split("/s/")[1] ?? "";
+  const statusOf = async (url: string) => (await fetch(`${origin}/api/share/${idOf(url)}`)).status;
+  const pick = async (index: number) => {
+    await maker.locator(PICKER).click();
+    await radios.nth(index).click();
+    await maker.keyboard.press("Escape");
+  };
+  await maker.keyboard.press("End");
+  await waitActive(maker, (await storyCount(maker)) - 1);
+  check("the first link keeps its delete button", (await earlier.count()) === 1 && (await deletable(rowOf(first))) === 1);
+  await pick(4);
+  check("after another pick both links keep theirs", (await earlier.count()) === 2 && (await deletable(rowOf(first))) === 1 && (await deletable(rowOf(second))) === 1);
+  const again = await publishTheme();
+  check("publishing the first look again returns its link, with a delete button", again === first && (await maker.locator(".w-import-link ~ div").getByRole("button", { name: "Delete link" }).count()) === 1, again);
+  await pick(0);
+  const expiring = await publishTheme("7");
+  await pick(5);
+  check("a link with an expiry date keeps its delete button", (await earlier.count()) === 3 && (await deletable(rowOf(expiring))) === 1);
+  await rowOf(expiring).getByRole("button", { name: "Delete link" }).click();
+  await rowOf(expiring).waitFor({ state: "detached" });
+  check("deleting one link leaves the others", (await statusOf(expiring)) === 404 && (await statusOf(first)) === 200 && (await statusOf(second)) === 200 && (await earlier.count()) === 2);
+  check("the deleted link's token is forgotten, the others are kept", JSON.stringify(await tokens()) === JSON.stringify([idOf(first), idOf(second)].sort()));
+
+  // The text follows the look, and what the user edits is kept with it.
+  await maker.getByRole("button", { name: "Edit", exact: true }).click();
+  const text = maker.locator(".w-import-text");
+  check("the links stay on the edit screen", (await earlier.count()) === 2);
+  await text.fill(JSON.stringify({ ...JSON.parse(await text.inputValue()), title: "Edited by hand" }));
+  await maker.getByRole("button", { name: "Preview" }).click();
+  await maker.locator(".w-gate").waitFor({ timeout: 20_000 });
+  check("Edit, then Preview keeps the picked look", (await themeOf(maker)) === "pigrabb-light", await themeOf(maker));
+  await maker.locator(".w-gate .w-gate-quiet").click();
+  await pick(4);
+  await maker.getByRole("button", { name: "Edit", exact: true }).click();
+  const kept = JSON.parse(await text.inputValue()) as Record<string, unknown>;
+  check("a pick keeps the edited text", kept.title === "Edited by hand" && kept.theme === "bentsu" && kept.variant === "dark", JSON.stringify([kept.title, kept.theme, kept.variant]));
   check("no page errors (theme picker)", makerErrors.length === 0, makerErrors.join(" | "));
   await desktop.close();
 } catch (error) {
