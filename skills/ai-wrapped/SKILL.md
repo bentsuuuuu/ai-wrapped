@@ -140,6 +140,27 @@ Save the notes as JSON:
 
 `author` is your harness and model, as you want it shown on the slides.
 
+### Theme (only if the user asks)
+
+Offer a theme only when the user asks about looks, colours or themes. Otherwise set nothing: no theme means Classic.
+
+The themes are `classic` (dark only), `bensiriz`, `bentsu` and `pigrabb`. The last three have a `light` and a `dark` variant, and you get light if you leave `variant` out. Set `theme` and `variant` at the top level of your notes file:
+
+```json
+{ "author": "Claude Code (Opus 5.5)", "theme": "bentsu", "variant": "dark", "stories": { "intro": "Your year of shipping." } }
+```
+
+Or pass `--theme bentsu --variant dark` to `view`, `share` or `ai-wrapped` with no command (`stats` ignores them):
+
+- The flags win over the notes file. `--theme` without `--variant` is light (Classic: dark), even if the file says `dark`.
+- `--variant` alone applies to the theme in the notes file, and is an error without one.
+- A notes file with only a theme and no notes is refused. Leave out `--notes` then and use the flag.
+- An unknown theme or variant in the notes file shows Classic without an error. In a flag it's an error.
+
+The theme is published with the link. People who open it can't change it, and a published link can't be re-themed: publish again for a new link.
+
+The user can also pick a theme themselves with the theme button on the stories that `bunx ai-wrapped@latest` opens.
+
 ## Optional: read their prompts for a portrait, titles and notes (only with consent)
 
 Reading a sample of the user's own prompts lets you write a slide about *how* they prompt (a style, a few traits and a short character portrait, in a look that matches its mood) and sharper titles and notes for the other slides. It needs their prompts, so **ask first, and wait for a clear yes.**

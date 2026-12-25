@@ -97,6 +97,8 @@ Works with Node.js or Bun. The app runs on [Bun](https://bun.sh); if it isn't in
 
 Repository names show locally; when you share a link or image, it asks whether to hide them (as codes like `7f3a-c21e`). Flags: `--hide-repos` (codes locally too), `--no-open` (only print the link), `--no-scan`, `--version`, `--uninstall`
 
+Themes: `classic` (dark only; what you get if you pick nothing), `bensiriz`, `bentsu` and `pigrabb`. Pick one with the theme button in the local app, or start with `--theme <id>` and `--variant light|dark` (light if you leave it out). People who open your link see your theme and can't change it. A published link can't be re-themed: publish again for a new one.
+
 ## For agents: the AI Wrapped skill
 
 Any coding agent with a shell (Claude Code, Codex, agy, DeepSeek Harness, Grok, ZCode, Cursor, OpenCode, …) can build your wrapped, add its own commentary to every story, and publish a link. The skill is plain Markdown in [`skills/ai-wrapped/SKILL.md`](skills/ai-wrapped/SKILL.md).
@@ -115,12 +117,14 @@ ai-wrapped share --range 2026 --notes notes.json    # publish with the agent's n
 
 Notes are `{ "author": "Codex (gpt-6)", "lang": "en", "stories": { "intro": { "title": "…", "subtitle": "…", "note": "…" }, "hours": "…" } }`. Repository names are shared as codes unless you add `--show-repos`.
 
+Notes can also set top-level `"theme"` and `"variant"`, and `view` and `share` take `--theme` and `--variant`, which win over the notes. Ask your agent if you want a particular theme.
+
 ## Without a terminal: ChatGPT and other chat assistants
 
 Assistants that can't run `npx` (ChatGPT, Claude.ai, sandboxes without internet) can still make the full wrapped, with music and animations:
 
 - **A link.** The assistant writes JSON per [schema.json](https://ai-wrapped.com/schema.json) from what it knows (every number is optional; unknown numbers are hidden, never shown as zero) and gives you `https://ai-wrapped.com/import#z=…` or `#json=…`. The data after `#` stays in your browser. It's published only if you press **Publish** and confirm, and published links can expire and be deleted.
-- **Paste or upload** the JSON at [ai-wrapped.com/import](https://ai-wrapped.com/import), then preview, publish or download it as one HTML file.
+- **Paste or upload** the JSON at [ai-wrapped.com/import](https://ai-wrapped.com/import), then preview, publish or download it as one HTML file. The page has a theme button (the JSON can set `theme` and `variant` too). The HTML file and the published link keep the theme you picked.
 - **Offline bundle.** [bundle.tar.gz](https://ai-wrapped.com/bundle.tar.gz) ([version, size, sha256](https://ai-wrapped.com/bundle.json)) turns the JSON into one HTML file with no install or network: `python3 ai-wrapped/generate.py wrapped.json` (or `node ai-wrapped/generate.mjs`). It's rebuilt with every deploy and attached to every GitHub release.
 - **API.** `POST /api/share` with `{"wrapped": {…}}` returns a link and a delete token ([OpenAPI](https://ai-wrapped.com/openapi.json)).
 

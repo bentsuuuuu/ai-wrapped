@@ -148,6 +148,25 @@ Slide ids: `intro` (totals), `time` (hours, sessions, streak), `models` (top 5 m
 
 Write as yourself, the agent that worked with this person. Cite real numbers from the digest; never invent any. Warm, specific, a little teasing is good. No secrets, prompts, file contents or private details.
 
+### Theme (only if the user asks)
+
+Offer a theme only when the user asks about looks, colours or themes. Otherwise set nothing: no theme means Classic.
+
+The themes are `classic` (dark only), `bensiriz`, `bentsu` and `pigrabb`. The last three have a `light` and a `dark` variant, and you get light if you leave `variant` out. Set `theme` and `variant` at the top level of your notes file, or of the wrapped JSON (workflows B and C, and the API):
+
+```json
+{ "author": "Claude Code (Opus 5.5)", "theme": "bentsu", "variant": "dark", "stories": { "intro": "Your year of shipping." } }
+```
+
+Or pass `--theme bentsu --variant dark` to `view`, `share` or `ai-wrapped` with no command (`stats` ignores them):
+
+- The flags win over the notes file. `--theme` without `--variant` is light (Classic: dark), even if the file says `dark`.
+- `--variant` alone applies to the theme in the notes file, and is an error without one.
+- A notes file with only a theme and no notes is refused. Leave out `--notes` then and use the flag.
+- An unknown theme or variant in the notes file shows Classic without an error. In a flag it's an error.
+
+The theme is published with the link. People who open it can't change it, and a published link can't be re-themed: publish again for a new link.
+
 ## Optional: read their prompts for a portrait, titles and notes (only with consent)
 
 Reading a sample of the user's own prompts lets you write a slide about *how* they prompt (a style, a few traits and a short character portrait, in a look that matches its mood) and sharper titles and notes for the other slides. It needs their prompts, so **ask first, and wait for a clear yes.**
@@ -237,14 +256,14 @@ tar -xzf bundle.tar.gz
 python3 ai-wrapped/generate.py wrapped.json -o ai-wrapped.html     # or: node ai-wrapped/generate.mjs wrapped.json
 ```
 
-`wrapped.json` follows [schema.json](https://ai-wrapped.com/schema.json) (examples inside the bundle). `node ai-wrapped/generate.mjs wrapped.json --check` lists anything it had to leave out. The HTML file has everything inlined and plays offline; give it to the user. To get a public link instead, `python3 ai-wrapped/generate.py wrapped.json --link` prints an import link (workflow C).
+`wrapped.json` follows [schema.json](https://ai-wrapped.com/schema.json) (examples inside the bundle). `node ai-wrapped/generate.mjs wrapped.json --check` lists anything it had to leave out. The HTML file has everything inlined and plays offline; give it to the user. To get a public link instead, `python3 ai-wrapped/generate.py wrapped.json --link` prints an import link (workflow C). A [theme](#theme-only-if-the-user-asks) set in `wrapped.json` shows in the HTML file, and whoever opens the file can't change it.
 
 ## C. No terminal: a link or JSON
 
 When you can't run anything (or can't reach the internet), write the wrapped as JSON and hand the user a link that opens it on ai-wrapped.com. The data goes after `#`, which browsers never send to the server: the page renders it locally and publishes only if the user presses **Publish** and confirms.
 
 1. **Collect what you actually know**, e.g. from the conversations you can see. Count only what you can count; leave everything else out (no guessed tokens or costs). Summarise topics, achievements and projects in a few words each; ask the user before including anything personal.
-2. **Write the JSON** ([schema.json](https://ai-wrapped.com/schema.json)). Partial is fine; every field is optional.
+2. **Write the JSON** ([schema.json](https://ai-wrapped.com/schema.json)). Partial is fine; every field is optional. If the user asked for a [theme](#theme-only-if-the-user-asks), set `theme` and `variant` at the top level; an unknown value shows Classic with a warning, not an error. The page the link opens has a theme button, so the user can still change it before publishing.
 3. **Make the link**, whichever way you can:
    - With a Python tool (no internet needed):
      ```python
