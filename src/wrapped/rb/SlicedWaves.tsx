@@ -677,6 +677,7 @@ const SlicedWaves = ({
       gl.deleteVertexArray(quadVao);
       gl.deleteProgram(barProgram);
       gl.deleteProgram(compositeProgram);
+      if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, []);
 

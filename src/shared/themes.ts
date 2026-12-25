@@ -1,5 +1,8 @@
 // Theme x Variant as plain sRGB data. Shaders, canvas and the server's SVG
 // card can't read CSS variables, so this module is the source for all of them.
+import type { SceneBackground } from "./shareData";
+import { LOOKS } from "./themes.generated";
+
 export const THEME_IDS = ["classic", "bensiriz", "bentsu", "pigrabb"] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 export type Variant = "light" | "dark";
@@ -25,7 +28,6 @@ export interface CardInk {
   accent: string;
 }
 
-/** The complete type. Later tasks fill it in; they do not add fields. */
 export interface Look {
   theme: ThemeId;
   name: string;
@@ -47,6 +49,8 @@ export interface Look {
   fontText: string;
   displayWeight: number;
   displayScale: number;
+  /** em; null: each renderer keeps the tracking it has today (Classic). */
+  displayTracking: number | null;
   /** px */
   radiusPanel: number;
   radiusControl: number;
@@ -70,7 +74,7 @@ export const CLASSIC: Look = {
   line: "#ffffff1a", lineStrong: "#ffffff38",
   text: "#f6f4fb", muted: "#f6f4fbb8", faint: "#f6f4fb80",
   intensity: 1, panelAlpha: 0.52,
-  fontDisplay: "Archivo Wrapped", fontText: "Archivo Wrapped", displayWeight: 800, displayScale: 1,
+  fontDisplay: "Archivo Wrapped", fontText: "Archivo Wrapped", displayWeight: 800, displayScale: 1, displayTracking: null,
   radiusPanel: 28, radiusControl: 999,
   texture: "none", textureValue: "",
   palettes: null, frame: null, titleGradient: null,
@@ -80,4 +84,31 @@ export const CLASSIC: Look = {
   },
 };
 
-export const lookOf = (_theme: unknown, _variant: unknown): Look => CLASSIC;
+/** The share of a Look's intensity a backdrop keeps, for the pairs that fail scripts/contrast-shots.ts at full
+ *  intensity: the highest step of 0.05 that passes with 0.05 to spare. */
+const BACKDROP_DIM: Partial<Record<`${ThemeId}-${Variant}`, Partial<Record<SceneBackground, number>>>> = {
+  "bensiriz-light": { heatwave: 0.65, prism: 0.55 },
+  "bensiriz-dark": { strands: 0.95, heatwave: 0.85, "sliced-waves": 0.75, plasma: 0.85, prism: 0.6 },
+  "bentsu-light": { heatwave: 0.5, "light-tunnel": 0.8, "line-spiral": 0.65, plasma: 0.85, prism: 0.45, "dark-veil": 0.85 },
+  "bentsu-dark": { "sliced-waves": 0.95, prism: 0.75 },
+  "pigrabb-light": { prism: 0.9 },
+  "pigrabb-dark": { "sliced-waves": 0.95, prism: 0.8 },
+};
+
+/** How strongly a backdrop shows over the base. */
+export const backdropIntensity = (look: Look, background: SceneBackground): number =>
+  look.intensity * (BACKDROP_DIM[`${look.theme}-${look.variant}`]?.[background] ?? 1);
+
+/** The look for a theme and variant from any source; anything unknown is Classic. */
+export const lookOf = (theme: unknown, variant: unknown): Look =>
+  LOOKS.find((look) => look.theme === theme && look.variant === (variant ?? "light")) ?? CLASSIC;
+
+/** What goes into a payload: nothing for Classic, so old and new payloads match. */
+export const lookFields = (look: Look): { theme?: ThemeId; variant?: Variant } =>
+  look === CLASSIC ? {} : { theme: look.theme, variant: look.variant };
+
+/** `value` with the look's fields set, and none left over for Classic. */
+export const withLook = <T extends object>(value: T, look: Look): T => {
+  const { theme: _theme, variant: _variant, ...rest } = value as T & { theme?: unknown; variant?: unknown };
+  return { ...rest, ...lookFields(look) } as T;
+};

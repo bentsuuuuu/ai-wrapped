@@ -58,3 +58,6 @@ export const CHART_COLORS = [
 ];
 
 export const DEFAULT_PAGE_SIZE = 20;
+
+/** Models have no colour of their own: these go by rank. */
+export const MODEL_COLORS = ["#ff6b5e", "#9d8bff", "#39c6c9", "#c6e84b", "#ffb347", "#ff7ac8", "#7fe3df", "#d9d4ff"];

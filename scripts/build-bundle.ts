@@ -36,7 +36,8 @@ cpSync(join(root, "scripts/bundle/README.md"), join(dir, "README.md"));
 cpSync(join(root, "src/site/public/schema.json"), join(dir, "schema.json"));
 for (const name of ["chatgpt-partial.json", "full.json"]) cpSync(join(root, "src/site/public/examples", name), join(dir, "examples", name));
 cpSync(join(root, "LICENSE"), join(dir, "LICENSE"));
-cpSync(join(root, "src/wrapped/fonts/OFL.txt"), join(dir, "OFL.txt"));
+const fontLicences = ["OFL.txt", "OFL-fredoka.txt", "OFL-geist.txt", "OFL-ibm-plex-sans.txt", "OFL-zen-maru-gothic.txt"];
+for (const name of fontLicences) cpSync(join(root, "src/wrapped/fonts", name), join(dir, name));
 cpSync(join(root, "src/wrapped/rb/LICENSE.md"), join(dir, "REACT-BITS-LICENSE.md"));
 
 // generate.mjs: the site's own validator, one file, Node 18+ or Bun, no install.
@@ -60,7 +61,7 @@ const info = {
   sha256,
   builtAt: new Date().toISOString(),
   run: "tar -xzf bundle.tar.gz && python3 ai-wrapped/generate.py wrapped.json",
-  files: ["wrapped.html", "generate.py", "generate.mjs", "schema.json", "examples/", "README.md", "VERSION", "LICENSE", "OFL.txt", "REACT-BITS-LICENSE.md"],
+  files: ["wrapped.html", "generate.py", "generate.mjs", "schema.json", "examples/", "README.md", "VERSION", "LICENSE", ...fontLicences, "REACT-BITS-LICENSE.md"],
 };
 await Bun.write(join(dist, "bundle.json"), `${JSON.stringify(info, null, 2)}\n`);
 console.log(`bundle.tar.gz ${Math.round(info.size / 1024)} KB sha256 ${sha256.slice(0, 16)}…`);

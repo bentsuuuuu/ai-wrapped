@@ -646,6 +646,7 @@ const Heatwave = ({
       if (!gl.isContextLost()) {
         gl.deleteVertexArray(vao);
         gl.deleteProgram(scene.program);
+        if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
       }
     };
   }, [generation]);

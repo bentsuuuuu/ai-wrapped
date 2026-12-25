@@ -15,6 +15,7 @@ import { timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
 import { cloudUnit, decodeShareData, encodeShareData, knows, rankCloud, type SharePayload } from "../src/shared/shareData";
+import { CLASSIC, lookOf, type Look } from "../src/shared/themes";
 import { convertInput } from "../src/shared/wrappedInput";
 import { requestOrigin } from "./edge";
 import { renderCard } from "./ogCard";
@@ -48,13 +49,13 @@ db.run(`CREATE TABLE IF NOT EXISTS shares (
 )`);
 
 const columns = () => new Set(db.query("PRAGMA table_info(shares)").all().map((column) => (column as { name: string }).name));
-// Added later: preview card, delete-token hash, expiry (ms; NULL = keep).
-for (const [name, type] of [["card", "BLOB"], ["delete_hash", "TEXT"], ["expires_at", "INTEGER"]] as const) {
+// Added later: preview card, delete-token hash, expiry (ms; NULL = keep), look (theme-variant; NULL = Classic).
+for (const [name, type] of [["card", "BLOB"], ["delete_hash", "TEXT"], ["expires_at", "INTEGER"], ["look", "TEXT"]] as const) {
   if (!columns().has(name)) db.run(`ALTER TABLE shares ADD COLUMN ${name} ${type}`);
 }
 const LIVE = "(expires_at IS NULL OR expires_at > unixepoch('subsec') * 1000)";
 const insertShareFull = db.prepare(
-  "INSERT INTO shares (id, digest, payload, image, title, description, created_at, delete_hash, expires_at) VALUES ($id, $digest, $payload, $image, $title, $description, $created, $deleteHash, $expires)",
+  "INSERT INTO shares (id, digest, payload, image, title, description, created_at, delete_hash, expires_at, look) VALUES ($id, $digest, $payload, $image, $title, $description, $created, $deleteHash, $expires, $look)",
 );
 const findByDigest = db.prepare<{ id: string; has_image: number }, { digest: string }>(
   `SELECT id, image IS NOT NULL AS has_image FROM shares WHERE digest = $digest AND ${LIVE}`,
@@ -67,9 +68,9 @@ purge();
 setInterval(purge, 3_600_000).unref();
 const setImage = db.prepare("UPDATE shares SET image = $image WHERE id = $id");
 const findShare = db.prepare<
-  { payload: string; title: string; description: string; has_image: number },
+  { payload: string; title: string; description: string; look: string | null; has_image: number },
   { id: string }
->(`SELECT payload, title, description, image IS NOT NULL AS has_image FROM shares WHERE id = $id AND ${LIVE}`);
+>(`SELECT payload, title, description, look, image IS NOT NULL AS has_image FROM shares WHERE id = $id AND ${LIVE}`);
 const findImage = db.prepare<{ image: Uint8Array | null }, { id: string }>(`SELECT image FROM shares WHERE id = $id AND ${LIVE}`);
 const countView = db.prepare("UPDATE shares SET views = views + 1 WHERE id = $id");
 // Preview card drawn on the server for shares that came without an image (CLI, agents).
@@ -266,6 +267,9 @@ const createShare = async (req: Request, server: Bun.Server<unknown>) => {
     expiresAt = Date.now() + days * 86_400_000;
   }
 
+  const { theme, variant } = lookOf(decoded.theme, decoded.variant);
+  const look = theme === CLASSIC.theme ? null : `${theme}-${variant}`;
+
   let image: Uint8Array | null = null;
   if (typeof body.image === "string" && body.image.length > 0) {
     const bytes = Buffer.from(body.image, "base64");
@@ -288,7 +292,7 @@ const createShare = async (req: Request, server: Bun.Server<unknown>) => {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const id = newId();
     try {
-      insertShareFull.run({ id, digest, payload, image, title, description, created: Date.now(), deleteHash: sha256(deleteToken), expires: expiresAt });
+      insertShareFull.run({ id, digest, payload, image, title, description, created: Date.now(), deleteHash: sha256(deleteToken), expires: expiresAt, look });
       return json(
         {
           id,
@@ -323,12 +327,15 @@ const removeShare = (req: Request, server: Bun.Server<unknown>, id: string) => {
 /** The share page with a payload inlined and link-preview tags filled in. */
 const renderShare = (
   template: string,
-  page: { payload: string; title: string; description: string; url: string; image: string },
+  page: { payload: string; title: string; description: string; url: string; image: string; look: Look },
 ) => {
-  const { url, image } = page;
+  const { url, image, look } = page;
   const title = escapeHtml(page.title);
   const description = escapeHtml(page.description);
+  // The look gives the page's colour until its script runs. The payload is not decoded here: that is slow,
+  // and page views have no rate limit.
   return template
+    .replace(/<html\b/, look === CLASSIC ? "<html" : `<html style="--w-base:${look.base}"`)
     .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
     .replace(/<meta name="description"[^>]*>/, `<meta name="description" content="${description}" />`)
     .replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${title}" />`)
@@ -355,12 +362,14 @@ const sharePage = async (id: string) => {
     });
   }
   countView.run({ id });
+  const [theme, variant] = row.look?.split("-") ?? [];
   const html = renderShare(template, {
     payload: row.payload,
     title: row.title,
     description: row.description,
     url: `${PUBLIC_ORIGIN}/s/${id}`,
     image: row.has_image ? `${PUBLIC_ORIGIN}/og/${id}.jpg` : `${PUBLIC_ORIGIN}/og/${id}.png`,
+    look: lookOf(theme, variant),
   });
   return new Response(html, {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" },
@@ -376,6 +385,7 @@ const demoPage = async () => {
     description: "What your year in AI coding looks like, wrapped. Sample data.",
     url: `${PUBLIC_ORIGIN}/demo`,
     image: `${PUBLIC_ORIGIN}/og.png`,
+    look: CLASSIC,
   });
   return new Response(html, {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=600" },

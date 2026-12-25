@@ -63,6 +63,7 @@ export const FancyNumber = ({ value, format, look = "count", className, colors }
             offset={14}
             mode="both"
             trail="auto"
+            style={{ letterSpacing: "var(--w-tracking, -0.04em)" }}
           />
         )}
       </Suspense>

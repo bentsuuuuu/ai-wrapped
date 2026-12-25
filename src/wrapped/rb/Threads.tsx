@@ -568,6 +568,7 @@ const Threads = ({
       gl.deleteVertexArray(screenVao);
       gl.deleteProgram(lineProgram);
       gl.deleteProgram(screenProgram);
+      if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, []);
 

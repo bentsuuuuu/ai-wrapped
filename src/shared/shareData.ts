@@ -1,4 +1,5 @@
 import { SESSION_SOURCES, type SessionSource } from "./schema";
+import { lookFields, lookOf, type ThemeId, type Variant } from "./themes";
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
 
 export interface SharePayloadHourlyAgentBreakdown {
@@ -424,6 +425,9 @@ export interface SharePayload {
   activityUnit?: "conversations" | "messages";
   /** Topics, achievements, projects and insights from the user's assistant. */
   recap?: Recap;
+  /** Chosen look; both absent means Classic. */
+  theme?: ThemeId;
+  variant?: Variant;
   /** Usage outside the coding agents (chat apps, APIs), as totals. */
   cloud?: CloudUsage[];
   /** Agents whose older logs were deleted, so their numbers start later. */
@@ -838,6 +842,8 @@ const normalizeSharePayload = (value: SharePayload): SharePayload => {
     sessionUnit,
     activityUnit,
     recap: rawRecap,
+    theme: rawTheme,
+    variant: rawVariant,
     ...rest
   } = value;
   const known = sanitizeKnown(rawKnown);
@@ -866,6 +872,7 @@ const normalizeSharePayload = (value: SharePayload): SharePayload => {
     ...(sessionUnit === "conversations" ? { sessionUnit } : {}),
     ...(activityUnit === "conversations" || activityUnit === "messages" ? { activityUnit } : {}),
     ...(recap ? { recap } : {}),
+    ...lookFields(lookOf(rawTheme, rawVariant)),
     agentBreakdown: normalizedAgentBreakdown,
     timeline: value.timeline.map((entry) => normalizeTimelineRow(entry)),
     dailyAgentTokensByDate: normalizeDailySessionSourceMap(value.dailyAgentTokensByDate),

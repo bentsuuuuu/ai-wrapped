@@ -39,10 +39,17 @@ vec3 scene(vec2 p){
  float flare=pow(max(0.,sin(a*1.+t*.29)),6.)*.6+pow(max(0.,sin(a*3.-t*.19+1.)),10.)*.4;
  float glow=exp(-max(r-R,0.)*reach/(1.+flare*.8))*step(R,r);
  vec3 rc=ramp(a/6.2832+t*.025+n*.2);
+#ifdef LIGHT
+  float ink=clamp(glow*.55+rim,0.,1.);
+  vec3 paper=mix(uBase,uC2,.10*exp(-length(p-vec2(.75,.45))*2.2));
+  if(r<R) return mix(uBase,rc,clamp(.08*smoothstep(R-.12,R,r)+.6*rim,0.,1.));
+  return mix(paper,rc,ink);
+#else
  vec3 col=uBase+rc*glow*.55+mix(rc,vec3(1),.6)*rim;
  col+=uC2*.10*exp(-length(p-vec2(.75,.45))*2.2)+uC0*.07*exp(-length(p-vec2(-.8,-.4))*2.);
  if(r<R) col=uBase*.6+rc*.06*smoothstep(R-.12,R,r)+mix(rc,vec3(1),.6)*rim;
  return 1.-exp(-col*1.4);
+#endif
 }`,
   lanes: `
 vec3 scene(vec2 p){
@@ -51,10 +58,19 @@ vec3 scene(vec2 p){
  vec3 c=ramp(li*.21+.5);
  float sheen=pow(max(sin(lf*3.1416),0.),1.5);
  float gap=smoothstep(0.,.05,abs(fract(z*.5)-.5));
- vec3 col=c*(.12+.95*sheen)+vec3(1)*pow(sheen,14.)*.45;
+#ifdef LIGHT
+  float ink=(.12+.75*sheen)*mix(.7,1.,gap)*exp(-d*.12);
+  return mix(uBase,c,clamp(ink,0.,1.));
+#else
+ vec3 col=c*(.12+.95*sheen)
+#ifndef MATTE
+  +vec3(1)*pow(sheen,14.)*.45
+#endif
+ ;
  col*=mix(.55,1.,gap);
  float fog=exp(-d*.12);
  return mix(uBase+c*.12+uC3*.25*exp(-abs(p.y)*12.),col,fog);
+#endif
 }`,
 };
 
@@ -62,7 +78,9 @@ const TAIL = `
 void main(){
  vec2 p=(gl_FragCoord.xy-.5*uRes)/min(uRes.x,uRes.y);
  vec3 col=scene(p);
+#ifndef LIGHT
  col*=1.-.3*smoothstep(.45,1.25,length(p));
+#endif
  col+=(hash3(vec3(gl_FragCoord.xy,floor(uClock*24.)))-.5)*.05;
  gl_FragColor=vec4(col,1.);
 }`;
@@ -77,6 +95,10 @@ const hexToRgb = (hex: string): [number, number, number] => {
 export interface SceneShaderOptions {
   colors: string[];
   base?: string;
+  /** Light paper: draw ink into the base instead of adding light to it. */
+  light?: boolean;
+  /** Lanes only: no white highlights, which are brighter than any palette colour. */
+  matte?: boolean;
   /** Halo only: disc centre (in units of the short side, y up) and radius. */
   center?: [number, number];
   radius?: number;
@@ -103,7 +125,9 @@ export const runSceneShader = (
     return shader;
   };
   const vs = compile(gl.VERTEX_SHADER, "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}");
-  const fs = compile(gl.FRAGMENT_SHADER, HEAD + SCENES[id] + TAIL);
+  // Defines, not uniforms: even an unused branch makes the GPU round Classic's pixels differently.
+  const defines = `${options.light ? "#define LIGHT\n" : ""}${options.matte ? "#define MATTE\n" : ""}`;
+  const fs = compile(gl.FRAGMENT_SHADER, defines + HEAD + SCENES[id] + TAIL);
   const program = gl.createProgram();
   if (!vs || !fs || !program) return null;
   gl.attachShader(program, vs);

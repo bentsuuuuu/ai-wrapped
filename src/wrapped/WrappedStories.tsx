@@ -1,16 +1,17 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { SESSION_SOURCES, type SessionSource } from "@shared/schema";
 import { knows, rankCloud, type NumberStyle, type PortraitMood, type SceneBackground, type SharePayload, type StoryNoteSpec } from "@shared/shareData";
-import { cardStyle } from "@shared/cardStyle";
-import type { Look } from "@shared/themes";
+import { cardColors, cardStyle } from "@shared/cardStyle";
+import { logoColor, seriesColor } from "@shared/lookColors";
+import { CLASSIC, type Look } from "@shared/themes";
 import { codingStatus } from "@shared/buildPayload";
 import { Bars, FloatTip, StackedArea, type AreaPoint, type AreaSeries } from "./charts";
 import { CountUp, SplitText, Story, stagger, useStorySeen } from "./primitives";
-import { STORY_PALETTES, type StoryPalette, type StoryPaletteId } from "./palettes";
+import { STORY_PALETTES, storyPaletteOf, type StoryPalette, type StoryPaletteId } from "./palettes";
 import { BRAND_COLORS, BrandLogo, brandForAgent, brandForModel } from "./brandIcons";
 import { FancyNumber } from "./numbers";
 import type { ScenePalette } from "./scenes";
-import { SOURCE_COLORS, SOURCE_LABELS } from "./lib/constants";
+import { MODEL_COLORS, SOURCE_COLORS, SOURCE_LABELS } from "./lib/constants";
 import { formatDate, formatDuration, formatNumber, formatTokens, hourLabel, shortDate, usd, weekdayName } from "./lib/formatters";
 import { hasHourlyActivity } from "./lib/hourly";
 import { intlTag, t, tp, type MessageKey } from "./i18n";
@@ -90,8 +91,6 @@ export const storyLabel = (id: string): string => t(`story.${id}` as MessageKey)
 const dateRange = (from: string, to: string, format: (value: string) => string = formatDate) =>
   t("date.range", { from: format(from), to: format(to) });
 
-const MODEL_COLORS = ["#ff6b5e", "#9d8bff", "#39c6c9", "#c6e84b", "#ffb347", "#ff7ac8", "#7fe3df", "#d9d4ff"];
-
 /** Which stories appear, in order. Exported so the app can draw progress bars. */
 type BaseDef = Omit<StoryDef, "spec" | "palette" | "look"> & { palette: StoryPaletteId };
 
@@ -146,13 +145,13 @@ export const storyDefs = (data: SharePayload, look: Look, only?: string[]): Stor
   if (recap?.portrait) ids.push("portrait");
   ids.push("outro");
   const mood = recap?.portrait?.mood;
-  const defs = ids.map((id): StoryDef => {
+  const defs = ids.map((id, i): StoryDef => {
     const spec = data.notes?.stories[id as keyof NonNullable<SharePayload["notes"]>["stories"]] ?? {};
     // The portrait takes its look from its mood (the agent can still pick a background).
     const base = id === "portrait" && mood ? { ...BASE_DEFS.portrait, ...MOOD_SCENES[mood] } : BASE_DEFS[id];
     return {
       ...base,
-      palette: STORY_PALETTES[base.palette],
+      palette: look.palettes ? storyPaletteOf(look.palettes[i % look.palettes.length], look) : STORY_PALETTES[base.palette],
       look,
       label: storyLabel(id),
       background: spec.background ?? base.background,
@@ -557,7 +556,7 @@ const ModelsStory = ({ data, def }: BodyProps) => {
             return (
               <li key={row.model} className="w-panel w-panel-tight w-panel-hover w-reveal" style={stagger(4 + i)}>
                 <span className="w-models-rank w-num">{i + 2}</span>
-                <span className="w-models-mini" style={{ color: brand ? BRAND_COLORS[brand] : undefined }}>
+                <span className="w-models-mini" style={{ color: brand ? logoColor(brand, def.look) : undefined }}>
                   <BrandLogo brand={brand} name={row.model} size="100%" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -595,7 +594,7 @@ interface AgentRow {
   share: number;
 }
 
-const agentRowsFrom = (data: SharePayload): AgentRow[] => {
+const agentRowsFrom = (data: SharePayload, look: Look): AgentRow[] => {
   const total = data.agentBreakdown.reduce((sum, row) => sum + row.tokens, 0);
   const mapped = [...data.agentBreakdown]
     .sort((a, b) => b.tokens - a.tokens)
@@ -606,7 +605,7 @@ const agentRowsFrom = (data: SharePayload): AgentRow[] => {
       tokens: row.tokens,
       sessions: row.sessions,
       costUsd: row.costUsd,
-      color: SOURCE_COLORS[row.source] ?? "var(--w-lilac)",
+      color: SOURCE_COLORS[row.source] ? seriesColor(SOURCE_COLORS[row.source], look) : "var(--w-lilac)",
       share: total > 0 ? row.tokens / total : 0,
     }));
   const major = mapped.filter((row) => row.share >= 0.01);
@@ -636,7 +635,7 @@ const AgentLogo = ({ row, size }: { row: AgentRow; size: string }) => {
 const PODIUM = [1, 0, 2];
 
 const AgentsStory = ({ data, def }: BodyProps) => {
-  const rows = useMemo(() => agentRowsFrom(data), [data]);
+  const rows = useMemo(() => agentRowsFrom(data, def.look), [data, def.look]);
   const total = rows.reduce((sum, row) => sum + row.tokens, 0);
   return (
     <div className="w-agents">
@@ -729,7 +728,7 @@ const CloudStory = ({ data, def }: BodyProps) => {
           const brand = brandForModel(row.label);
           return (
             <article key={row.label} className="w-panel w-panel-tight w-reveal w-cloud-row" style={stagger(3 + i)}>
-              <span className="w-models-mini" style={{ color: brand ? BRAND_COLORS[brand] : undefined }}>
+              <span className="w-models-mini" style={{ color: brand ? logoColor(brand, def.look) : undefined }}>
                 <BrandLogo brand={brand} name={row.label} size="100%" />
               </span>
               <span className="min-w-0 flex-1">
@@ -801,7 +800,7 @@ const buildCells = (data: SharePayload): Array<HeatCell | null> => {
   return cells;
 };
 
-const Heatmap = ({ data }: { data: SharePayload }) => {
+const Heatmap = ({ data, look }: { data: SharePayload; look: Look }) => {
   const cells = useMemo(() => buildCells(data), [data]);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(900);
@@ -872,7 +871,7 @@ const Heatmap = ({ data }: { data: SharePayload }) => {
           ) : null}
           {agentsFor(hover.cell.date).map((entry) => (
             <div key={entry.source} className="w-tip-row">
-              <span style={{ color: SOURCE_COLORS[entry.source] }}>{SOURCE_LABELS[entry.source]}</span>
+              <span style={{ color: seriesColor(SOURCE_COLORS[entry.source], look) }}>{SOURCE_LABELS[entry.source]}</span>
               <span className="w-num">{formatTokens(entry.tokens)}</span>
             </div>
           ))}
@@ -942,7 +941,7 @@ const ActivityStory = ({ data, def }: BodyProps) => {
     </Headline>
     <Subtitle def={def} i={2} />
     <div className="w-panel mt-8 w-reveal" style={stagger(3)}>
-      <Heatmap data={data} />
+      <Heatmap data={data} look={def.look} />
       <div className="mt-4 flex flex-wrap justify-between gap-2 text-xs text-[var(--w-text-3)]">
         <span>
           {dateRange(data.dateFrom, data.dateTo, shortDate)}
@@ -1013,7 +1012,7 @@ const CostStory = ({ data, def }: BodyProps) => {
     let points: AreaPoint[];
     if (groupBy === "by-agent") {
       const sources = agent === "all" ? usedAgents : [agent];
-      series = sources.map((source) => ({ key: source, label: SOURCE_LABELS[source], color: SOURCE_COLORS[source] }));
+      series = sources.map((source) => ({ key: source, label: SOURCE_LABELS[source], color: seriesColor(SOURCE_COLORS[source], def.look) }));
       points = data.timeline.map((point) => {
         const row: AreaPoint = { date: point.date };
         for (const source of sources) row[source] = data.dailyAgentCostsByDate[point.date]?.[source] ?? 0;
@@ -1021,7 +1020,7 @@ const CostStory = ({ data, def }: BodyProps) => {
       });
     } else if (groupBy === "by-model") {
       const top = [...data.modelBreakdown].sort((a, b) => b.costUsd - a.costUsd).slice(0, 6);
-      series = top.map((row, i) => ({ key: row.model, label: row.model, color: MODEL_COLORS[i % MODEL_COLORS.length] }));
+      series = top.map((row, i) => ({ key: row.model, label: row.model, color: seriesColor(MODEL_COLORS[i % MODEL_COLORS.length], def.look) }));
       const hasOthers = data.modelBreakdown.length > top.length;
       if (hasOthers) series.push({ key: "__others", label: t("common.others"), color: "var(--w-neutral)" });
       points = data.timeline.map((point) => {
@@ -1047,7 +1046,7 @@ const CostStory = ({ data, def }: BodyProps) => {
       null,
     );
     return { series, points, total, peak };
-  }, [agent, data, groupBy, usedAgents]);
+  }, [agent, data, def.look, groupBy, usedAgents]);
 
   const dailyAverage = data.dateSpanDays > 0 ? total / data.dateSpanDays : 0;
 
@@ -1149,7 +1148,7 @@ const TechText = lazy(() => import("./rb/TechText"));
 const BotAvatar = lazy(() => import("./BotAvatar"));
 
 /** A repository name drawn as technical lettering (codes when names are hidden). */
-const RepoName = ({ name, font, color, accent, big }: { name: string; font: string; color: string; accent: string; big?: boolean }) => {
+const RepoName = ({ name, font, weight, tracking, color, accent, big }: { name: string; font: string; weight: number; tracking?: number; color: string; accent: string; big?: boolean }) => {
   const seen = useStorySeen();
   const fallback = <span className={big ? "w-repo-plain w-repo-plain-big" : "w-repo-plain"}>{name}</span>;
   if (!seen) return fallback;
@@ -1158,7 +1157,8 @@ const RepoName = ({ name, font, color, accent, big }: { name: string; font: stri
       <TechText
         text={name}
         fontFamily={font}
-        fontWeight={big ? 800 : 700}
+        fontWeight={weight}
+        letterSpacing={tracking}
         color={color}
         accentColor={accent}
         align="left"
@@ -1181,6 +1181,10 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
   // Lettering on a canvas, which cannot read var(--w-strong) or the page's font.
   const color = def.look.card.strong;
   const font = `${def.look.fontDisplay}, system-ui, sans-serif`;
+  // Classic's smaller names are one step lighter.
+  const smallWeight = def.look === CLASSIC ? 700 : def.look.displayWeight;
+  // Classic keeps the component's own tracking.
+  const tracking = def.look.displayTracking ?? undefined;
   const hidden = data.reposMasked === true;
   return (
     <>
@@ -1204,7 +1208,7 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
         <article className="w-panel w-reveal-scale w-repo-top" style={stagger(2)}>
           <p className="w-label">{t("repos.first")}</p>
           <div className="w-repo-canvas w-repo-canvas-big">
-            <RepoName key={first.repo} name={first.repo} font={font} color={color} accent={accent} big />
+            <RepoName key={first.repo} name={first.repo} font={font} weight={def.look.displayWeight} tracking={tracking} color={color} accent={accent} big />
           </div>
           <p className="w-stat-note w-num">
             {tp("n.sessions", first.sessions)} · {t("n.tokens", { n: formatTokens(first.tokens) })} · {formatDuration(first.durationMs)} ·{" "}
@@ -1217,7 +1221,7 @@ const ReposStory = ({ data, def, repos }: BodyProps) => {
           <li key={repo.repo} className="w-panel w-panel-tight w-reveal" style={stagger(4 + i)}>
             <span className="w-num w-muted">{i + 2}</span>
             <div className="w-repo-canvas">
-              <RepoName key={repo.repo} name={repo.repo} font={font} color={color} accent={accent} />
+              <RepoName key={repo.repo} name={repo.repo} font={font} weight={smallWeight} tracking={tracking} color={color} accent={accent} />
             </div>
             <span className="w-num w-muted text-sm whitespace-nowrap">
               {tp("n.sessions", repo.sessions)} · {total > 0 ? ((repo.sessions / total) * 100).toFixed(0) : 0}%
@@ -1480,9 +1484,9 @@ const PortraitStory = ({ data, def }: BodyProps) => {
 
 /* ---------------- outro ---------------- */
 
-export const SummaryCard = ({ data }: { data: SharePayload }) => {
+export const SummaryCard = ({ data, look }: { data: SharePayload; look: Look }) => {
   const copy = heroCopy(data.range);
-  const agents = agentRowsFrom(data).slice(0, 3);
+  const agents = agentRowsFrom(data, look).slice(0, 3);
   // Chat apps stand in for agents when there are none (an assistant's recap).
   // Ranked by a measure every app has; no percentages without one.
   const cloudRows = rankCloud(data.cloud ?? []).map(({ row, part }) => ({ label: row.label, part }));
@@ -1492,6 +1496,7 @@ export const SummaryCard = ({ data }: { data: SharePayload }) => {
     : knownTotals(data).filter((row) => ["sessions", "tokens", "cost", "activeDays"].includes(row.key));
   // A collectible card: frame colours, type and rarity come from the results.
   const card = cardStyle(data);
+  const { frame, title, badge, rarity, name } = cardColors(data, look);
   return (
     <article
       className="w-holo-card w-reveal-scale"
@@ -1499,9 +1504,11 @@ export const SummaryCard = ({ data }: { data: SharePayload }) => {
       style={
         {
           ...stagger(2),
-          "--c1": card.colors[0],
-          "--c2": card.colors[1],
-          "--c3": card.colors[2],
+          "--c1": frame[0],
+          "--c2": frame[1],
+          "--c3": frame[2],
+          // Unset, wrapped.css mixes these from the frame (Classic).
+          ...(look === CLASSIC ? {} : { "--c-badge": badge, "--c-rarity": rarity, "--c-name": name, "--c-title": title.join(", ") }),
         } as CSSProperties
       }
     >
@@ -1542,7 +1549,7 @@ export const SummaryCard = ({ data }: { data: SharePayload }) => {
                   {(() => {
                     const brand = brandForModel(row.label);
                     return (
-                      <span className="w-summary-logo" style={{ color: brand ? BRAND_COLORS[brand] : undefined }}>
+                      <span className="w-summary-logo" style={{ color: brand ? logoColor(brand, look) : undefined }}>
                         <BrandLogo brand={brand} name={row.label} size="100%" />
                       </span>
                     );
@@ -1628,7 +1635,7 @@ const OutroStory = ({ data, def, outro }: BodyProps) => (
     </h2>
     <Subtitle def={def} i={2} className="mb-6" />
     <div className="w-grid w-grid-2 mt-6 items-center">
-      <SummaryCard data={data} />
+      <SummaryCard data={data} look={def.look} />
       <div className="w-reveal" style={stagger(5)}>
         {outro}
       </div>

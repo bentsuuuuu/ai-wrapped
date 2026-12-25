@@ -188,12 +188,13 @@ const RECAP_KEYS = ["portrait", "archetype", "topics", "achievements", "projects
 
 /**
  * The agent's notes file: per-slide notes, plus optional recap parts such as a
- * prompting portrait (only written with the user's consent).
+ * prompting portrait (only written with the user's consent). `theme` and
+ * `variant` come back as written; resolveLook checks them.
  */
 export const readNotesFile = async (
   source: string | undefined,
   author: string | undefined,
-): Promise<{ notes?: ShareNotes; recap?: Recap }> => {
+): Promise<{ notes?: ShareNotes; recap?: Recap; theme?: unknown; variant?: unknown }> => {
   if (!source) return {};
   const text = source === "-" ? await Bun.stdin.text() : await Bun.file(source).text();
   let raw: unknown;
@@ -209,7 +210,7 @@ export const readNotesFile = async (
   const recapSource = typeof object.recap === "object" && object.recap !== null ? (object.recap as Record<string, unknown>) : object;
   const recap = sanitizeRecap(Object.fromEntries(RECAP_KEYS.map((key) => [key, recapSource[key]])));
   if (!notes && !recap) throw new Error("Notes need an author (--author or \"author\") and at least one story note.");
-  return { ...(notes ? { notes } : {}), ...(recap ? { recap } : {}) };
+  return { ...(notes ? { notes } : {}), ...(recap ? { recap } : {}), theme: object.theme, variant: object.variant };
 };
 
 export const readNotes = async (source: string | undefined, author: string | undefined): Promise<ShareNotes | undefined> =>

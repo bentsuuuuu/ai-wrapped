@@ -2,6 +2,8 @@
    Dark base, liquid shader field behind everything, wide heavy display type,
    one accent per story. */
 
+@import "./fonts.css";
+
 @font-face {
   font-family: "Archivo Wrapped";
   font-style: normal;
@@ -117,8 +119,8 @@ body {
 .w-display {
   font-family: var(--w-font-display);
   font-stretch: 125%;
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-weight: var(--w-display-weight, 800);
+  letter-spacing: var(--w-tracking, -0.035em);
   line-height: 0.92;
   margin: 0;
 }
@@ -137,7 +139,7 @@ body {
 
 .w-display-sm {
   font-size: calc(clamp(1.25rem, 2.2vw, 1.75rem) * var(--w-display-scale));
-  letter-spacing: -0.02em;
+  letter-spacing: var(--w-tracking, -0.02em);
   line-height: 1;
 }
 
@@ -179,6 +181,10 @@ body {
 
 .w-muted {
   color: var(--w-text-2);
+}
+/* Straight on a theme's backdrop only the text colour reaches 4.5:1. Size and weight keep the order. */
+[data-theme] .w-story-inner :is(.w-label, .w-muted):not(.w-panel, .w-panel *, .w-holo-card *) {
+  color: var(--w-text);
 }
 
 /* ---------- story layout ---------- */
@@ -284,10 +290,11 @@ html.w-snap-soft {
 .w-stat-value {
   display: block;
   margin-top: 0.4rem;
+  font-family: var(--w-font-display);
   font-stretch: 125%;
-  font-weight: 800;
+  font-weight: var(--w-display-weight, 800);
   font-size: clamp(1.6rem, 2.8vw, 2.4rem);
-  letter-spacing: -0.03em;
+  letter-spacing: var(--w-tracking, -0.03em);
   line-height: 1;
   color: var(--w-text);
 }
@@ -336,7 +343,7 @@ html.w-snap-soft {
   font-stretch: 125%;
   font-weight: 800;
   font-size: clamp(1.15rem, 2.4vw, 1.9rem);
-  letter-spacing: -0.025em;
+  letter-spacing: var(--w-tracking, -0.025em);
   line-height: 1.05;
   color: var(--w-accent);
 }
@@ -530,6 +537,11 @@ html.w-snap-soft {
   outline: none;
 }
 
+/* The arrow is an image, which cannot read var(--w-text). */
+[data-variant="light"] .w-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 20 20' fill='%23262024'%3E%3Cpath d='M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.1 1.02l-4.25 4.5a.75.75 0 0 1-1.1 0l-4.25-4.5a.75.75 0 0 1 .02-1.06z'/%3E%3C/svg%3E"), none;
+}
+
 .w-select:focus-visible,
 .w-pill:focus-visible,
 .w-segment button:focus-visible {
@@ -570,14 +582,20 @@ html.w-snap-soft {
   backdrop-filter: blur(16px);
 }
 
+/* A Theme's bar has the corners of its panels. */
+[data-theme] .w-topbar-inner {
+  border-radius: var(--w-radius);
+}
+
 .w-logo {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
+  font-family: var(--w-font-display);
   font-stretch: 125%;
-  font-weight: 800;
+  font-weight: var(--w-display-weight, 800);
   font-size: 0.95rem;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--w-tracking, -0.02em);
   color: var(--w-text);
   text-decoration: none;
   white-space: nowrap;
@@ -680,6 +698,73 @@ html.w-snap-soft {
 .w-menu-desc {
   font-size: 0.72rem;
   color: var(--w-text-3);
+}
+
+/* Behind an open theme picker: a tap outside closes it and nothing else. */
+.w-menu-away {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+}
+
+.w-theme-picker {
+  position: relative;
+  flex: none;
+}
+
+/* A full 40px to touch, without making the bar taller than its 2.4rem pills do. */
+.w-theme-button {
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-block: -0.05rem;
+  padding: 0;
+  justify-content: center;
+}
+
+.w-theme-picker .w-menu {
+  max-height: calc(100vh - 10rem);
+  overflow-y: auto;
+}
+
+.w-theme-title {
+  padding: 0.55rem 0.8rem 0.4rem;
+}
+
+.w-menu .w-theme-option {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.75rem;
+  padding-block: 0.4rem;
+}
+
+.w-menu .w-theme-option[aria-checked="true"] {
+  background: rgba(var(--w-ink-rgb), 0.1);
+  box-shadow: inset 0 0 0 1px var(--w-line-strong);
+}
+
+.w-theme-option:focus-visible {
+  outline: 2px solid var(--w-accent);
+  outline-offset: -2px;
+}
+
+.w-theme-swatch {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--w-line-strong);
+  border-radius: 6px;
+}
+
+.w-theme-swatch i {
+  width: 0.8rem;
+  height: 1.35rem;
+}
+
+.w-theme-variant {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--w-text-2);
 }
 
 .w-toast {
@@ -820,6 +905,15 @@ html.w-snap-soft {
 .w-word > .w-fill-pearl {
   padding-bottom: 0.24em;
   margin-bottom: -0.24em;
+}
+
+/* The tight tracking leaves a word's box narrower than its last letter. Theme fonts have little space
+   beside their letters, so give the mask and the fill the same room on the right as below. */
+[data-theme] .w-word,
+[data-theme] .w-word > .w-fill,
+[data-theme] .w-word > .w-fill-pearl {
+  padding-right: 0.08em;
+  margin-right: -0.08em;
 }
 
 .w-word > span {
@@ -1091,6 +1185,16 @@ html.w-calm .w-scroll {
     linear-gradient(115deg, var(--w-tint), var(--w-pearl) 50%, var(--w-tint));
 }
 
+/* A Theme's palette colours suit backdrops and vanish inside letters, so its letters drift between
+   the accent and the text colour, the two the contrast gate checks on every backdrop. */
+[data-theme] .w-fill,
+[data-theme] .w-fill-pearl {
+  --w-c0: var(--w-accent);
+  --w-c1: var(--w-text);
+  --w-c2: color-mix(in srgb, var(--w-accent) 60%, var(--w-text));
+  --w-c3: color-mix(in srgb, var(--w-accent) 60%, var(--w-text));
+}
+
 /* Soft halo behind big type, like a glowing horizon. */
 .w-halo {
   filter: drop-shadow(0 0 28px color-mix(in srgb, var(--w-accent) 35%, transparent));
@@ -1239,6 +1343,17 @@ html.w-deck-lock body {
   inset: 0;
   z-index: 100;
   background: radial-gradient(80% 70% at 40% 50%, rgba(var(--w-scrim-rgb), 0.5) 0%, rgba(var(--w-scrim-rgb), 0.12) 75%, rgba(var(--w-scrim-rgb), 0) 100%);
+}
+
+/* A Theme's texture: over the backdrop, under the text. */
+[data-theme] .w-scenes::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 101;
+  pointer-events: none;
+  background: var(--w-texture, none);
+  mix-blend-mode: var(--w-texture-blend, normal);
 }
 
 /* The summary's glass ball sits inside the halo's dark disc. */
@@ -1391,6 +1506,15 @@ html.w-deck-lock body {
   animation: w-float 5s ease-in-out infinite;
 }
 
+/* An agent's colour can be under 3:1 on a Theme's backdrop, so its logo sits on the panel colour. */
+[data-theme] .w-podium-logo {
+  box-sizing: content-box;
+  padding: 0.7rem;
+  border: 1px solid var(--w-line);
+  border-radius: calc(18px * var(--w-radius-scale));
+  background: rgb(var(--w-panel-rgb));
+}
+
 .w-podium-name {
   margin-top: 0.75rem;
   font-weight: 700;
@@ -1403,7 +1527,7 @@ html.w-deck-lock body {
 
 .w-podium-share {
   font-family: var(--w-font-display);
-  font-weight: 800;
+  font-weight: var(--w-display-weight, 800);
   font-stretch: 125%;
   font-size: clamp(1.5rem, 3vw, 2.4rem);
   line-height: 1.1;
@@ -1438,7 +1562,7 @@ html.w-deck-lock body {
 
 .w-podium-place {
   font-family: var(--w-font-display);
-  font-weight: 800;
+  font-weight: var(--w-display-weight, 800);
   font-stretch: 125%;
   font-size: clamp(1.6rem, 3vw, 2.4rem);
   line-height: 1;
@@ -1516,7 +1640,7 @@ html.w-deck-lock body {
 .w-repo-plain {
   display: block;
   font-family: var(--w-font-display);
-  font-weight: 700;
+  font-weight: var(--w-display-weight, 700);
   font-size: 1.4rem;
   line-height: 2.75rem;
   white-space: nowrap;
@@ -1527,7 +1651,7 @@ html.w-deck-lock body {
 .w-repo-plain-big {
   font-size: clamp(2.5rem, 6vw, 4.5rem);
   line-height: clamp(5.5rem, 12vw, 9rem);
-  font-weight: 800;
+  font-weight: var(--w-display-weight, 800);
 }
 
 .w-repo-list {
@@ -1679,6 +1803,12 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   .w-topbar-inner {
     gap: 0.4rem;
     padding-left: 0.6rem;
+  }
+  /* The bar is already full: the theme button hangs under the progress line. */
+  .w-theme-picker {
+    position: absolute;
+    top: calc(100% + 1.5rem);
+    right: 0;
   }
   .w-topbar-inner .w-select {
     min-width: 0;
@@ -1932,7 +2062,8 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
 }
 
 /* ---------- collectible summary card ---------- */
-/* Neon frame in the result's colours (--c1..--c3), a slow holographic sheen. */
+/* Neon frame in the result's colours (--c1..--c3), a slow holographic sheen.
+   Themed looks take the frame from the Theme and set --c-badge, --c-rarity, --c-name and --c-title. */
 
 .w-holo-card {
   position: relative;
@@ -1987,6 +2118,14 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
     background-position: 0% 0;
   }
 }
+/* Any stronger and a Theme's frame colours take the accent rank digits under 4.5:1. */
+[data-theme] .w-holo-sheen {
+  opacity: 0.2;
+}
+/* Screen can only lighten, so on light paper the sheen is a faint wash of ink. */
+[data-variant="light"] .w-holo-sheen {
+  mix-blend-mode: multiply;
+}
 .w-holo-top {
   display: flex;
   align-items: center;
@@ -1998,7 +2137,7 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   border-radius: var(--w-radius-pill);
   border: 1px solid color-mix(in srgb, var(--c1) 70%, transparent);
   background: color-mix(in srgb, var(--c1) 16%, transparent);
-  color: color-mix(in srgb, var(--c1) 60%, var(--w-tint));
+  color: var(--c-badge, color-mix(in srgb, var(--c1) 60%, var(--w-tint)));
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -2006,7 +2145,7 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   text-shadow: 0 0 12px color-mix(in srgb, var(--c1) 70%, transparent);
 }
 .w-holo-rarity {
-  color: color-mix(in srgb, var(--c3) 55%, var(--w-tint));
+  color: var(--c-rarity, color-mix(in srgb, var(--c3) 55%, var(--w-tint)));
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -2017,17 +2156,39 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
   opacity: 0.25;
 }
 .w-holo-text {
-  background: linear-gradient(90deg, var(--c1), var(--c3), var(--c2));
+  background: linear-gradient(90deg, var(--c-title, var(--c1), var(--c3), var(--c2)));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
 }
 .w-holo-name {
-  color: color-mix(in srgb, var(--c3) 40%, var(--w-tint));
+  color: var(--c-name, color-mix(in srgb, var(--c3) 40%, var(--w-tint)));
   font-weight: 700;
   font-stretch: 115%;
   text-shadow: 0 0 18px color-mix(in srgb, var(--c3) 55%, transparent);
+}
+/* The approved themed card: opaque face, badge in its own colour, upright title, no neon on the letters. */
+[data-theme] .w-holo-card {
+  /* The faint colour is measured on panels; on the raised face it can be under 4.5:1. */
+  --w-text-3: var(--w-text-2);
+  background:
+    linear-gradient(rgb(var(--w-card-from-rgb)), rgb(var(--w-card-to-rgb))) padding-box,
+    conic-gradient(from var(--w-holo-angle, 0deg), var(--c1), var(--c2), var(--c3), var(--c1)) border-box;
+}
+[data-theme] .w-holo-type {
+  border-color: var(--c-badge);
+  background: color-mix(in srgb, var(--c-badge) 16%, transparent);
+  text-shadow: none;
+}
+[data-theme] .w-holo-name {
+  text-shadow: none;
+}
+[data-theme] .w-holo-card .w-italic {
+  transform: none;
+  /* The gradient fills the line box, which is shorter than Zen Maru Gothic's descenders. */
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
 }
 .w-calm .w-holo-card,
 .w-calm .w-holo-sheen {

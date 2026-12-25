@@ -17,6 +17,7 @@ import {
   type SharePayload,
   type StoryNoteSpec,
 } from "./shareData";
+import { lookOf, THEME_IDS, type ThemeId, type Variant } from "./themes";
 
 export const INPUT_VERSION = 1;
 
@@ -38,6 +39,10 @@ export interface WrappedInput {
   aiw?: 1;
   /** Language for the whole wrapped (BCP 47: "en", "ru", "pt-BR"). */
   lang?: string;
+  /** Look of the wrapped; Classic when absent or unknown. */
+  theme?: ThemeId;
+  /** Light when a theme is given without it. */
+  variant?: Variant;
   /** Who made it, e.g. "ChatGPT (GPT-5)". */
   author?: string;
   period?: { from?: string; to?: string; year?: number };
@@ -100,6 +105,9 @@ const str = (value: unknown, max: number): string | undefined => {
   const text = value.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
   return text ? text.slice(0, max) : undefined;
 };
+
+/** Untrusted input quoted in a warning. Only strings: other values can be too deep to serialise. */
+const shown = (value: unknown) => (typeof value === "string" ? JSON.stringify(value.slice(0, 40)) : typeof value);
 
 const validDay = (value: unknown): string | undefined =>
   typeof value === "string" && DAY.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) ? value : undefined;
@@ -375,12 +383,19 @@ export const convertInput = (raw: unknown, now = new Date()): ConvertResult => {
     ...(promptStats ? { prompts: promptStats } : {}),
     ...(cloud.length > 0 ? { cloud } : {}),
     recap,
+    theme: input.theme,
+    variant: input.variant,
     notes: { author: str(input.author, 40) ?? "AI assistant", ...(typeof input.lang === "string" ? { lang: input.lang } : {}), stories },
   };
 
   const payload = sanitizeSharePayload(draft);
   if (!payload) return { payload: null, warnings, errors: ["The input couldn't be turned into a wrapped."] };
   if (input.lang !== undefined && !payload.notes?.lang) warnings.push(`lang: "${String(input.lang)}" isn't a language code like "en" or "pt-BR"`);
+  if (input.theme !== undefined && !(THEME_IDS as readonly unknown[]).includes(input.theme)) {
+    warnings.push(`theme: ${shown(input.theme)} isn't one of ${THEME_IDS.join(", ")}, using classic`);
+  } else if (input.variant != null && lookOf(input.theme, input.variant).variant !== input.variant) {
+    warnings.push(`variant: ${shown(input.variant)} doesn't exist for ${input.theme ?? "classic"}, using classic`);
+  }
   const hasContent =
     known.size > 0 || payload.recap !== undefined || payload.cloud !== undefined || payload.modelBreakdown.length > 0 || payload.prompts !== undefined;
   if (!hasContent) return { payload: null, warnings, errors: ["Nothing to show: add usage numbers, apps, models, activity, topics, achievements, projects or insights."] };

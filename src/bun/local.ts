@@ -9,6 +9,7 @@
 import { join } from "node:path";
 import { isWrappedRange, type WrappedRange } from "../shared/buildPayload";
 import { decodeShareData, type SharePayload } from "../shared/shareData";
+import type { Look } from "../shared/themes";
 import { resolveAggregationTimeZone } from "./aggregator";
 import { loadPayload } from "./headless";
 import { runScan } from "./scan";
@@ -25,6 +26,8 @@ export interface LocalOptions {
   scan: boolean;
   /** Repository names: hidden as codes by default; "ask" asks in the terminal. */
   repoNames: "ask" | "show" | "hide";
+  /** From --theme: shown for this run instead of the look remembered in the browser. */
+  look?: Look;
 }
 
 /** Ask in the terminal whether to hide repository names (default: hide). */
@@ -62,6 +65,10 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
+
+/** The link to open: the run's key and what the flags decide for this visit. */
+export const localLink = (port: number, key: string, showRepos: boolean, look?: Look): string =>
+  `http://127.0.0.1:${port}/?key=${key}&repos=${showRepos ? "show" : "hide"}${look ? `&theme=${look.theme}-${look.variant}` : ""}`;
 
 export const runLocal = async (options: LocalOptions) => {
   const index = Bun.file(join(options.appDir, "index.html"));
@@ -174,7 +181,7 @@ export const runLocal = async (options: LocalOptions) => {
     }
   }
 
-  const link = `http://127.0.0.1:${port}/?key=${key}${showRepos ? "&repos=show" : "&repos=hide"}`;
+  const link = localLink(port, key, showRepos, options.look);
   console.log("");
   console.log("  Your wrapped is ready:");
   console.log(`  \x1b[1m${link}\x1b[0m`);

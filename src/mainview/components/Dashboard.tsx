@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { encodeShareData, hideRepoNames } from "@shared/shareData";
+import { CLASSIC, lookOf, withLook, type Look } from "@shared/themes";
 import WrappedShell from "../../wrapped/WrappedShell";
 import { LogoMark } from "../../wrapped/primitives";
 import { IdleBackdrop } from "../../wrapped/scenes";
 import { canvasToPreviewJpegBase64, renderSummaryCanvas } from "../../wrapped/shareImage";
 import { createShareLink } from "../api";
 import { t, type MessageKey } from "../../wrapped/i18n";
+import { LOOK_PARAM, startLook } from "../localLook";
 import { useDashboardData, type DashboardDateRange } from "../hooks/useDashboardData";
 
 const MAX_SHARE_HASH_LENGTH = 60_000;
@@ -14,6 +16,8 @@ type ShareAction = "link" | "image";
 
 /** Local view only; what gets shared is asked at share time. */
 const SHOW_REPOS_KEY = "aiw-local-repo-names";
+/** The look picked here, as "bentsu-dark"; a --theme in the opened link comes first. */
+const THEME_KEY = "aiw-local-theme";
 
 interface Toast {
   text: string;
@@ -85,10 +89,30 @@ const Dashboard = () => {
       return !value;
     });
   }, []);
-  const payload = useMemo(
-    () => (data.payload ? (showRepos ? data.payload : hideRepoNames(data.payload)) : null),
-    [data.payload, showRepos],
-  );
+  const [look, setLook] = useState<Look | null>(() => {
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(THEME_KEY);
+    } catch {
+      // Nothing remembered.
+    }
+    return startLook(window.location.search, saved);
+  });
+  const pickLook = useCallback((next: Look) => {
+    setLook(next);
+    // A pick replaces the look of the link, also after a reload.
+    const url = new URL(window.location.href);
+    url.searchParams.delete(LOOK_PARAM);
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    try {
+      localStorage.setItem(THEME_KEY, `${next.theme}-${next.variant}`);
+    } catch {
+      // Not persisted; still applies for this session.
+    }
+  }, []);
+  // Shown and shared alike.
+  const themed = useMemo(() => (data.payload && look ? withLook(data.payload, look) : data.payload), [data.payload, look]);
+  const payload = useMemo(() => (themed ? (showRepos ? themed : hideRepoNames(themed)) : null), [themed, showRepos]);
 
   const showToast = useCallback((next: Toast) => {
     window.clearTimeout(toastTimer.current);
@@ -113,10 +137,10 @@ const Dashboard = () => {
 
   const runShare = useCallback(
     async (action: ShareAction, hideNames: boolean) => {
-      if (!data.payload || busy) return;
+      if (!themed || busy) return;
       setMenuOpen(false);
       setBusy(action);
-      const shared = hideNames ? hideRepoNames(data.payload) : data.payload;
+      const shared = hideNames ? hideRepoNames(themed) : themed;
       try {
         if (action === "image") {
           const canvas = await renderSummaryCanvas(shared);
@@ -130,10 +154,13 @@ const Dashboard = () => {
         const encoded = encodeShareData(shared);
 
         let image: string | undefined;
-        try {
-          image = canvasToPreviewJpegBase64(await renderSummaryCanvas(shared));
-        } catch {
-          image = undefined;
+        // The server draws the preview of a themed share itself.
+        if (lookOf(shared.theme, shared.variant) === CLASSIC) {
+          try {
+            image = canvasToPreviewJpegBase64(await renderSummaryCanvas(shared));
+          } catch {
+            image = undefined;
+          }
         }
         const created = await createShareLink(encoded, image);
         let url: string;
@@ -151,7 +178,7 @@ const Dashboard = () => {
         setBusy(null);
       }
     },
-    [busy, data.payload, showToast],
+    [busy, themed, showToast],
   );
 
   const hasRepos = Boolean(data.payload && data.payload.topRepos.length > 0);
@@ -284,6 +311,7 @@ const Dashboard = () => {
         data={payload}
         actions={actions}
         outro={outro}
+        onLook={pickLook}
         repos={{ shown: showRepos, onToggle: toggleRepos }}
       />
       {toastNode}

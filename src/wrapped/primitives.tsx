@@ -41,6 +41,7 @@ export const paletteVars = (palette: StoryPalette): CSSProperties =>
     "--w-c1": palette.hex[1],
     "--w-c2": palette.hex[2],
     "--w-c3": palette.hex[3],
+    ...(palette.onAccent ? { "--w-on-accent": palette.onAccent } : {}),
   }) as CSSProperties;
 
 export const Story = ({ id, palette, index, onActive, children, className, instant, seen: seenProp, layerRef }: StoryProps) => {
