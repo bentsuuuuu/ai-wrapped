@@ -87,11 +87,11 @@ export const CLASSIC: Look = {
 /** The share of its intensity a backdrop keeps on a Look, for the pairs that fail scripts/contrast-shots.ts at full
  *  intensity: the highest step of 0.05 that passes with 0.05 to spare. */
 const BACKDROP_DIM: Partial<Record<`${ThemeId}-${Variant}`, Partial<Record<SceneBackground, number>>>> = {
-  "bensiriz-light": { heatwave: 0.65, prism: 0.55 },
+  "bensiriz-light": { heatwave: 0.65, "light-tunnel": 0.9, prism: 0.55 },
   "bensiriz-dark": { strands: 0.95, heatwave: 0.85, "sliced-waves": 0.75, plasma: 0.85, prism: 0.6 },
   "bentsu-light": { heatwave: 0.5, "light-tunnel": 0.8, "line-spiral": 0.65, plasma: 0.85, prism: 0.45, "dark-veil": 0.85 },
   "bentsu-dark": { "sliced-waves": 0.95, prism: 0.75 },
-  "pigrabb-light": { prism: 0.9 },
+  "pigrabb-light": { "light-tunnel": 0.85, prism: 0.9 },
   "pigrabb-dark": { "sliced-waves": 0.95, prism: 0.8 },
 };
 
