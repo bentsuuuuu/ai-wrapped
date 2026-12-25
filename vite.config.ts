@@ -2,10 +2,11 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath, URL } from "node:url";
+import { fontLicences } from "./scripts/fontLicences";
 
 // The local web app that `ai-wrapped` serves from 127.0.0.1 (built into dist/).
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), fontLicences()],
   root: "src/mainview",
   publicDir: "../../public",
   build: {

@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath, URL } from "node:url";
+import { fontLicences } from "./scripts/fontLicences";
 
 // Landing page (/), share page (/share/, /s/:id via the share server) and /import.
 // The offline single-file wrapped is built by vite.standalone.config.ts.
@@ -25,7 +26,7 @@ function umamiPlugin(): Plugin {
 const r = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), umamiPlugin()],
+  plugins: [react(), tailwindcss(), umamiPlugin(), fontLicences()],
   root: r("./src/site"),
   publicDir: r("./src/site/public"),
   base: "/",
