@@ -78,12 +78,6 @@ try {
   await startWithSound(page);
   check("music plays after the start screen (phone)", true);
 
-  const bar = await page.locator(".w-topbar-inner").evaluate((el) => {
-    const inner = el.getBoundingClientRect();
-    return Math.max(...[...el.querySelectorAll("button, select")].map((n) => n.getBoundingClientRect().right)) - inner.right;
-  });
-  check("the top bar's buttons stay inside the bar (phone)", bar <= 0, `${bar.toFixed(1)}px`);
-
   const stories = await storyCount(page);
   // intro, topics, models, cloud (ChatGPT), activity (months), highlights, archetype, outro
   check("only stories with data are shown", stories === 8, `${stories} stories`);
@@ -122,6 +116,17 @@ try {
   await page.getByRole("button", { name: "Delete link" }).click();
   await page.waitForTimeout(1000);
   check("delete removes the link", (await fetch(`${origin}/api/share/${id}`)).status === 404);
+  // German has the longest words on the bar's buttons.
+  const german = await phone.newPage();
+  await german.goto((await compressedImportLink({ ...input, lang: "de" }, origin)).replace("https://ai-wrapped.com", origin));
+  await german.waitForSelector(".w-gate", { timeout: 20_000 });
+  for (const width of [390, 360]) {
+    await german.setViewportSize({ width, height: 800 });
+    const over = await german.locator(".w-topbar-inner").evaluate(
+      (bar) => Math.max(...[...bar.querySelectorAll("button, select")].map((n) => n.getBoundingClientRect().right)) - bar.getBoundingClientRect().right,
+    );
+    check(`the top bar's buttons stay inside it (${width}px, German)`, over <= 0, `${over.toFixed(1)}px`);
+  }
   check("no page errors (phone)", errors.length === 0, errors.join(" | "));
   await phone.close();
 

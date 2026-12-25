@@ -167,7 +167,7 @@ export const convertInput = (raw: unknown, now = new Date()): ConvertResult => {
   const warnings: string[] = [];
   if (!isRecord(raw)) return { payload: null, warnings, errors: ["The input must be a JSON object."] };
   if (raw.aiw !== undefined && raw.aiw !== INPUT_VERSION) {
-    return { payload: null, warnings, errors: [`Unsupported "aiw" version ${String(raw.aiw)} (expected ${INPUT_VERSION}).`] };
+    return { payload: null, warnings, errors: [`Unsupported "aiw" version ${typeof raw.aiw === "number" ? raw.aiw : shown(raw.aiw)} (expected ${INPUT_VERSION}).`] };
   }
   const input = raw as WrappedInput & Record<string, unknown>;
   const known = new Set<KnownMetric>();
