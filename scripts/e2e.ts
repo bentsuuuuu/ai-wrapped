@@ -224,7 +224,7 @@ try {
   check("each link keeps its own theme", (await visit(second)).theme === "pigrabb-light" && (await visit(first)).theme === "bentsu-dark");
 
   // Every link made on this page can still be deleted, one at a time.
-  const earlier = maker.locator("[data-earlier-links] li");
+  const earlier = maker.locator("[data-links] li");
   const deletable = (row: Locator) => row.getByRole("button", { name: "Delete link" }).count();
   const rowOf = (url: string) => earlier.filter({ hasText: url });
   const tokens = () => maker.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("aiw-delete-tokens") ?? "{}")).sort());
@@ -242,6 +242,12 @@ try {
   check("after another pick both links keep theirs", (await earlier.count()) === 2 && (await deletable(rowOf(first))) === 1 && (await deletable(rowOf(second))) === 1);
   const again = await publishTheme();
   check("publishing the first look again returns its link, with a delete button", again === first && (await maker.locator(".w-import-link ~ div").getByRole("button", { name: "Delete link" }).count()) === 1, again);
+  await maker.getByRole("button", { name: "Edit", exact: true }).click();
+  check("the edit screen lists the link just published too", (await earlier.count()) === 2 && (await deletable(rowOf(first))) === 1);
+  await maker.getByRole("button", { name: "Preview" }).click();
+  await maker.locator(".w-gate .w-gate-quiet").click();
+  await maker.keyboard.press("End");
+  await waitActive(maker, (await storyCount(maker)) - 1);
   await pick(0);
   const expiring = await publishTheme("7");
   await pick(5);
@@ -264,6 +270,14 @@ try {
   await maker.getByRole("button", { name: "Edit", exact: true }).click();
   const kept = JSON.parse(await text.inputValue()) as Record<string, unknown>;
   check("a pick keeps the edited text", kept.title === "Edited by hand" && kept.theme === "bentsu" && kept.variant === "dark", JSON.stringify([kept.title, kept.theme, kept.variant]));
+  // Deleted elsewhere first: the page gets a 404 and still drops the link.
+  await maker.evaluate(async (id) => {
+    const token = JSON.parse(localStorage.getItem("aiw-delete-tokens") ?? "{}")[id];
+    await fetch(`/api/share/${id}`, { method: "DELETE", headers: { "x-delete-token": token } });
+  }, idOf(second));
+  await rowOf(second).getByRole("button", { name: "Delete link" }).click();
+  await rowOf(second).waitFor({ state: "detached" });
+  check("a link that is already gone leaves the list, and its token too", JSON.stringify(await tokens()) === JSON.stringify([idOf(first)]));
   check("no page errors (theme picker)", makerErrors.length === 0, makerErrors.join(" | "));
   await desktop.close();
 } catch (error) {

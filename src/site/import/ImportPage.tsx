@@ -133,7 +133,8 @@ const ImportPage = () => {
     setBusy(true);
     try {
       const response = await fetch(`/api/share/${link.id}`, { method: "DELETE", headers: { "x-delete-token": link.deleteToken } });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      // 404: it expired, or was deleted in another tab.
+      if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
       saveToken(link.id);
       setLinks((all) => all.filter(({ id }) => id !== link.id));
       setPublished((current) => (current?.id === link.id ? null : current));
@@ -166,11 +167,12 @@ const ImportPage = () => {
 
   setLocale(view.kind === "preview" ? resolveLocale(view.payload.notes?.lang) : browserLocale());
 
-  const earlier = links.filter(({ id }) => id !== published?.id);
-  const earlierLinks =
-    earlier.length > 0 ? (
-      <ul className="flex flex-col gap-3" data-earlier-links>
-        {earlier.map((link) => (
+  // The last story shows the link of the wrapped on screen itself; the edit screen has only this list.
+  const listed = view.kind === "edit" ? links : links.filter(({ id }) => id !== published?.id);
+  const linkList =
+    listed.length > 0 ? (
+      <ul className="flex flex-col gap-3" data-links>
+        {listed.map((link) => (
           <li key={link.id} className="flex flex-wrap items-center gap-3">
             <a className="w-muted break-all underline" href={link.url} target="_blank" rel="noreferrer">
               {link.url}
@@ -248,7 +250,7 @@ const ImportPage = () => {
               }}
             />
           </div>
-          {earlierLinks}
+          {linkList}
           <p className="w-label">
             <a href="/agents.md">agents.md</a> · <a href="/schema.json">schema.json</a>
           </p>
@@ -304,7 +306,7 @@ const ImportPage = () => {
             <button type="button" className="w-pill h-12 justify-center" onClick={() => void saveHtml()}>
               {t("import.download")}
             </button>
-            {earlierLinks}
+            {linkList}
           </div>
         }
       />
