@@ -5,6 +5,8 @@ import { motionQuery } from '../motion';
 
 export interface IridescenceProps {
   color?: string | [number, number, number];
+  /** Three `#rrggbb` colours: the film blends only these, instead of a rainbow over `color`. Read once, on mount. */
+  palette?: readonly [string, string, string];
   speed?: number;
   amplitude?: number;
   mouseReact?: boolean;
@@ -65,6 +67,9 @@ uniform float uStir;
 uniform vec3 uPointer;
 uniform float uSheen;
 uniform vec4 uSwirls[6];
+#ifdef PALETTE
+uniform mat3 uPalette;
+#endif
 in vec2 vUv;
 out vec4 outColor;
 
@@ -116,7 +121,14 @@ void main() {
   }
   d += uTime * 0.5;
   vec3 col = vec3(cos(uv * vec2(d, a)) * 0.6 + 0.4, cos(a + d) * 0.5 + 0.5);
+#ifdef PALETTE
+  // The rainbow's channels, from cos(1) to 1, become shares of the three colours.
+  vec3 share = (cos(col * cos(vec3(d, a, 2.5)) * 0.5 + 0.5) - 0.5403) / 0.4597;
+  share = share * share + 0.001;
+  col = uPalette * share / (share.r + share.g + share.b);
+#else
   col = cos(col * cos(vec3(d, a, 2.5)) * 0.5 + 0.5) * uColor;
+#endif
 
   vec2 toPointer = (vUv - uPointer.xy) * aspect;
   col += col * uPointer.z * uSheen * 0.8 * exp(-dot(toPointer, toPointer) / 0.09);
@@ -157,6 +169,7 @@ const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
 
 const Iridescence = ({
   color = [1, 1, 1],
+  palette,
   speed = 1,
   amplitude = 0.1,
   mouseReact = true,
@@ -216,7 +229,7 @@ const Iridescence = ({
     if (!root || !canvas || !gl) return undefined;
 
     const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
-    const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+    const fragment = compile(gl, gl.FRAGMENT_SHADER, palette ? FRAGMENT.replace('\n', '\n#define PALETTE\n') : FRAGMENT);
     const program = gl.createProgram();
     if (!vertex || !fragment || !program) return undefined;
     gl.attachShader(program, vertex);
@@ -224,6 +237,10 @@ const Iridescence = ({
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return undefined;
     gl.useProgram(program);
+    if (palette) {
+      const channels = palette.flatMap(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255));
+      gl.uniformMatrix3fv(gl.getUniformLocation(program, 'uPalette'), false, channels);
+    }
 
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);

@@ -20,6 +20,11 @@ test("series colours reach 3:1 on the panels of every light look", () => {
   for (const look of LIGHT) for (const color of SERIES) expect(contrast(seriesColor(color, look), worstPanel(look))).toBeGreaterThanOrEqual(3);
 });
 
+// The podium draws logos on --w-panel-rgb because the backdrop itself can be under 3:1.
+test("agent logos reach 3:1 on the podium's tile in every look", () => {
+  for (const look of LOOKS) for (const color of Object.values(SOURCE_COLORS)) expect(contrast(seriesColor(color, look), look.surface)).toBeGreaterThanOrEqual(3);
+});
+
 test("a darkened colour keeps its hue", () => {
   for (const look of LIGHT) {
     const turn = Math.abs(hue(seriesColor("#f97316", look)) - hue("#f97316"));

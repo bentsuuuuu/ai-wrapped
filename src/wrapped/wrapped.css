@@ -1502,6 +1502,15 @@ html.w-deck-lock body {
   animation: w-float 5s ease-in-out infinite;
 }
 
+/* An agent's colour can be under 3:1 on a Theme's backdrop, so its logo sits on the panel colour. */
+[data-theme] .w-podium-logo {
+  box-sizing: content-box;
+  padding: 0.7rem;
+  border: 1px solid var(--w-line);
+  border-radius: calc(18px * var(--w-radius-scale));
+  background: rgb(var(--w-panel-rgb));
+}
+
 .w-podium-name {
   margin-top: 0.75rem;
   font-weight: 700;
@@ -2105,9 +2114,9 @@ html.w-calm .w-podium-slot[data-place="1"] .w-podium-logo {
     background-position: 0% 0;
   }
 }
-/* At full strength a Theme's frame colours take the card's labels under 4.5:1. */
+/* Any stronger and a Theme's frame colours take the accent rank digits under 4.5:1. */
 [data-theme] .w-holo-sheen {
-  opacity: 0.5;
+  opacity: 0.2;
 }
 /* Screen can only lighten, so on light paper the sheen is a faint wash of ink. */
 [data-variant="light"] .w-holo-sheen {

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { SceneBackground } from "@shared/shareData";
-import { CLASSIC, type Look, type Variant } from "@shared/themes";
+import { backdropIntensity, CLASSIC, type Look, type Variant } from "@shared/themes";
 import { runSceneShader, type SceneShaderId } from "./sceneShader";
 import { STORY_PALETTES } from "./palettes";
 
@@ -95,7 +95,12 @@ const render = (id: SceneBackground, p: ScenePalette, look: Look, center?: Scene
     case "threads":
       return <Threads color={c3} accentColor={c1} amplitude={1.2} brightness={lightMode ? 2 : undefined} />;
     case "iridescence":
-      return <Iridescence color={c2} brightness={lightMode ? 1.35 : 0.9} contrast={lightMode ? 0.6 : undefined} clickSwirl={false} />;
+      // The rainbow film has hues of its own (green and red over a brown), so a Theme blends its colours instead.
+      return look === CLASSIC ? (
+        <Iridescence color={c2} brightness={0.9} clickSwirl={false} />
+      ) : (
+        <Iridescence palette={[c0, c1, c2]} brightness={1} sheen={0} clickSwirl={false} />
+      );
     case "aurora":
       return <Aurora colorStops={[c0, c1, c2]} amplitude={1.1} lightMode={lightMode} />;
     case "plasma":
@@ -115,8 +120,8 @@ export const SceneBackdrop = ({ id, palette, look, center }: { id: SceneBackgrou
     {look === CLASSIC ? (
       <Suspense fallback={null}>{render(id, palette, look, center)}</Suspense>
     ) : (
-      // The strength the contrast gate checked. Not on .w-scene, whose opacity deck transitions animate.
-      <div className="w-scene-ink absolute inset-0" style={{ opacity: look.intensity }}>
+      // The strength the contrast checks passed. Not on .w-scene, whose opacity deck transitions animate.
+      <div className="w-scene-ink absolute inset-0" style={{ opacity: backdropIntensity(look, id) }}>
         <Suspense fallback={null}>{render(id, palette, look, center)}</Suspense>
       </div>
     )}
