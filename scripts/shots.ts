@@ -57,7 +57,7 @@ for (const [signal, code] of [["SIGHUP", 129], ["SIGINT", 130], ["SIGTERM", 143]
  * Playwright's headless Chromium, copied once to the system temp folder. Every page starts processes
  * from that binary, and page loads time out when PLAYWRIGHT_BROWSERS_PATH is on a slow disk.
  */
-const localChromium = (): string | undefined => {
+export const localChromium = (): string | undefined => {
   const installed = chromium.executablePath().match(/^(.*)[\\/]chromium-(\d+)[\\/]/);
   if (!installed) return undefined;
   const source = join(installed[1], `chromium_headless_shell-${installed[2]}`);
