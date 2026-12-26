@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, devices, type Locator, type Page } from "playwright";
 import { compressedImportLink } from "../src/shared/wrappedInput";
+import { localChromium } from "./shots";
 
 const root = join(import.meta.dir, "..");
 const results: Array<{ name: string; ok: boolean; detail?: string }> = [];
@@ -35,8 +36,12 @@ const server = Bun.spawn(["bun", join(root, "server/index.ts")], {
 });
 for (let i = 0; i < 100 && !(await fetch(`${origin}/healthz`).then((r) => r.ok).catch(() => false)); i += 1) await Bun.sleep(100);
 
+// SwiftShader (software rendering) blocks the page's main thread for so long that the checks time out, so a Mac
+// uses its GPU. Other systems keep SwiftShader, which also works on a machine without a GPU.
+const angle = process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const browser = await chromium.launch({
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"],
+  executablePath: localChromium(),
+  args: [...angle, "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"],
 });
 
 const startWithSound = async (page: Page) => {
