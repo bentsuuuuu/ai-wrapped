@@ -15,7 +15,7 @@ Terms: `GLOSSARY.md` (Machine, Snapshot, Merge). Why a Snapshot replaces the old
 | Where | One main Machine merges files the user moves by hand. No server, no automatic sync. |
 | Unit | Sessions, put into days again in the main Machine's time zone. |
 | Lifetime | A merge persists until `machines remove` or `--uninstall`. |
-| File contents | Numbers, models, repository names, log file names, session ids. No folders, working directory, branch or prompt text. Ids made of folder names (Codebuff) are hashed. |
+| File contents | Numbers, models, repository names (the last folder of the working directory, whatever it is), log file names, session ids. No paths, branch or prompt text. Ids made of folder names (Codebuff) are hashed. |
 | Merge again | The new Snapshot replaces that Machine's old one. Refused if it lacks any session the old one had, unless `--replace`. |
 | Copied logs | Counted once between Machines (agent, file name, id and start time all match); the copy with more messages counts, the main Machine's if equal. Never applied within one Machine. |
 | Identity | The Machine's name: the hostname at first, `--name` changes it. |
@@ -30,6 +30,13 @@ Added while drafting, for the owner to check:
 - The refusal looks at **which** sessions are missing, not at how many there are. Comparing totals, as first agreed, would miss a lost session whenever new ones make up for it. The same check stops a second laptop that is also called "MacBook-Pro" from replacing the first.
 - A damaged `machines.json` stops every scan with an error. Carrying on would drop the other Machines from the totals without a word.
 
+Added after the plan review (Fable 5.2, 2026-12-28):
+
+- A file exported before the one already merged is refused, unless `--replace`. Otherwise merging an old download last would quietly shrink the numbers.
+- The scan state is written last. Before, a scan that failed halfway left a merge or a removal uncounted until some log changed.
+- `.gitignore` covers `ai-wrapped-*.json`: `export` writes to the current folder, which here can be a public repository.
+- Accepted: two of these commands running at the same moment can undo each other, because `machines.json` has no lock. The README says to run one at a time.
+
 ## Checks
 
 The code below was tried on a copy of the repository: typecheck passes and so does every test. On a copy of real stats (2,692 sessions), merging the Machine's own Snapshot under another name left sessions, tokens, cost and active hours unchanged. The Snapshot was 149 KB gzipped.
@@ -40,7 +47,7 @@ Run all tests in parallel parts. One `bun test` takes about 97 s, this about 30 
 bun test src/bun & bun test src/shared src/mainview & bun test src/wrapped & bun test server scripts & bun test bin & bun run typecheck & wait
 ```
 
-Read every part's result: `wait` does not return their exit codes. `server` tests need `dist-site` (`bun run build:site`). Without the new tests there are 250.
+Read every part's result: `wait` does not return their exit codes. `server` tests need both `bun run build:site` and `bun run build:standalone` first. Without the new tests there are 250.
 
 ---
 
@@ -187,6 +194,12 @@ describe("mergeSnapshots", () => {
     const after = [wire(one), wire(two), wire(three), cursor(two)];
     expect(mergeSnapshots(before, [snapshot("laptop", after)], { now })[0]?.sessions).toEqual(after);
     expect(() => mergeSnapshots(before, [snapshot("laptop", [wire(one), cursor(two)])], { now })).toThrow("lacks 1 of the 3 sessions");
+  });
+
+  test("refuses a file older than the merged one unless told to replace", () => {
+    const older = [{ ...snapshot("laptop", [session()]), exportedAt: "2026-02-28T00:00:00.000Z" }];
+    expect(() => mergeSnapshots(first, older, { now })).toThrow('exported before the one merged here');
+    expect(mergeSnapshots(first, older, { now, replace: true })[0]?.exportedAt).toBe("2026-02-28T00:00:00.000Z");
   });
 
   test("refuses two files of one machine", () => {
@@ -508,15 +521,19 @@ export const mergeSnapshots = (
   const twice = names.find((name, index) => names.indexOf(name) !== index);
   if (twice) throw new Error(`Two of the files are from "${twice}". Merge only its newest, or export one with another --name.`);
 
-  for (const { machine, sessions } of snapshots) {
-    const old = current.find((entry) => entry.name === machine)?.sessions ?? [];
-    const lost = options.replace ? 0 : countLost(old, sessions);
+  for (const { machine, exportedAt, sessions } of options.replace ? [] : snapshots) {
+    const old = current.find((entry) => entry.name === machine);
+    if (!old) continue;
+    const lost = countLost(old.sessions, sessions);
     if (lost > 0) {
       throw new Error(
-        `The new file lacks ${lost} of the ${old.length} sessions "${machine}" has here. ` +
-          "Is it another machine with the same name, or one that was set up again? " +
+        `The new file lacks ${lost} of the ${old.sessions.length} sessions "${machine}" has here. ` +
+          "Is it another machine with the same name, was it set up again, or were logs deleted there? " +
           "To keep both, export again with another --name. To drop the old sessions, merge with --replace.",
       );
+    }
+    if (Date.parse(exportedAt) < Date.parse(old.exportedAt)) {
+      throw new Error(`The file from "${machine}" was exported before the one merged here. To go back to it, merge with --replace.`);
     }
   }
 
@@ -538,7 +555,7 @@ const readMachinesFile = async (): Promise<MachinesFile> => {
   } catch {
     // Reported below.
   }
-  if (data?.version !== VERSION || !Array.isArray(data.machines)) {
+  if (data?.version !== VERSION || !Array.isArray(data.machines) || !data.machines.every((entry) => Array.isArray(entry?.sessions))) {
     throw new Error(`Can't read ${MACHINES_PATH}. Move it away and merge your Snapshots again.`);
   }
   return data;
@@ -610,7 +627,7 @@ export const removeMachine = async (name: string): Promise<void> => {
 };
 ````
 
-**Step 5.** Run `bun test src/bun & bun run typecheck & wait`. Expected: all pass, 16 of them new.
+**Step 5.** Run `bun test src/bun & bun run typecheck & wait`. Expected: all pass, 17 of them new.
 
 **Step 6.** Commit: `feat: Snapshot format for merging several machines`
 
@@ -618,11 +635,11 @@ export const removeMachine = async (name: string): Promise<void> => {
 
 ## Task 2: Count merged sessions, and the commands
 
-**Files:** modify `src/bun/scan.ts`, `bin/cli.ts`; test in `bin/cli.test.ts`.
+**Files:** modify `src/bun/scan.ts`, `bin/cli.ts`, `.gitignore`; test in `bin/cli.test.ts`.
 
 The scan remembers the size and time of `machines.json` in `scan-state.json`, the way it already does for T3's cache. A merge or removal therefore rebuilds the totals even when no log changed, and also in a dashboard that is already running, at its next rescan.
 
-**Step 1.** Add to the end of `bin/cli.test.ts`:
+**Step 1.** Add `chmodSync` to the `node:fs` import of `bin/cli.test.ts`, and this to its end:
 
 ````ts
 /* ---------------- several machines ---------------- */
@@ -698,17 +715,37 @@ test("a damaged machines.json stops the scan instead of dropping the other machi
   const main = machineHome("main", ["m1"]);
   try {
     mkdirSync(join(main, ".ai-wrapped"), { recursive: true });
-    writeFileSync(join(main, ".ai-wrapped", "machines.json"), "{");
-    const result = await cliIn(main, "stats");
-    expect(result.code).toBe(1);
-    expect(result.err).toContain("Can't read");
+    for (const damaged of ["{", '{"version":1,"name":null,"machines":[{"name":"x"}]}']) {
+      writeFileSync(join(main, ".ai-wrapped", "machines.json"), damaged);
+      const result = await cliIn(main, "stats");
+      expect(result.code).toBe(1);
+      expect(result.err).toContain("Can't read");
+    }
   } finally {
     rmSync(main, { recursive: true, force: true });
   }
 }, 60_000);
+
+test("a merge whose scan failed is counted by the next scan", async () => {
+  const main = machineHome("main", ["m1"]);
+  const laptop = machineHome("laptop", ["l1"]);
+  try {
+    const file = join(laptop, "out.json");
+    const daily = join(main, ".ai-wrapped", "daily.json");
+    await cliIn(laptop, "export", "--name", "laptop", "--out", file);
+    await cliIn(main, "stats");
+    chmodSync(daily, 0o444);
+    expect(await cliIn(main, "merge", file)).toMatchObject({ code: 1 });
+    chmodSync(daily, 0o644);
+    await cliIn(main, "stats");
+    expect(await sessionsIn(main)).toBe(2);
+  } finally {
+    for (const dir of [main, laptop]) rmSync(dir, { recursive: true, force: true });
+  }
+}, 60_000);
 ````
 
-**Step 2.** Run `bun test bin -t 'machine|merge'`. Expected: 3 fail (`Unknown command "export"`, and the damaged file is ignored).
+**Step 2.** Run `bun test bin -t 'machine|merge'`. Expected: 4 fail (`Unknown command "export"`, and the damaged file is ignored).
 
 **Step 3.** Change the scan:
 
@@ -759,7 +796,13 @@ diff --git a/src/bun/scan.ts b/src/bun/scan.ts
    if (rebuild) {
      for (const path of Object.keys(entries)) if (path.startsWith(T3_KEY_PREFIX)) delete entries[path];
      if (t3) Object.assign(entries, await readT3History(t3, entries, livePaths));
-@@ -180,7 +193,10 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
+@@ -174,18 +187,21 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
+     } else delete scanState[T3_STATE_KEY];
+   }
+ 
+-  await writeScanState(scanState);
+-
+   if (rebuild) {
      await writeSessionCache(entries);
      await writeDailyStore(
        aggregateSessionsByDate(
@@ -771,6 +814,13 @@ diff --git a/src/bun/scan.ts b/src/bun/scan.ts
          { timeZone: aggregationTimeZone },
        ),
      );
+     await writeAggregationMeta(aggregationTimeZone);
+   }
++  // Last: a scan that fails before the totals are written must look unfinished to the next one.
++  await writeScanState(scanState);
+ 
+   return {
+     scanned,
 ````
 
 **Step 4.** Add the commands, their help and the `--uninstall` notice:
@@ -792,7 +842,7 @@ diff --git a/bin/cli.ts b/bin/cli.ts
 +    const out = flag("out") || snapshotFileName(snapshot.machine);
 +    await Bun.write(out, JSON.stringify(snapshot));
 +    console.log(out);
-+    console.error(`  ${snapshot.sessions.length} sessions of "${snapshot.machine}". The file has repository and log file names, but no prompts or folders.`);
++    console.error(`  ${snapshot.sessions.length} sessions of "${snapshot.machine}". The file has log file names and the name of the folder each session ran in, but no prompts or paths.`);
 +    console.error("  Copy it to your main machine, then run there: ai-wrapped merge <file>");
 +    return true;
 +  }
@@ -855,9 +905,16 @@ diff --git a/bin/cli.ts b/bin/cli.ts
      await rm(join(HOME, ".ai-wrapped"), { recursive: true, force: true });
 ````
 
-**Step 5.** Run `bun test bin & bun test src/bun & bun run typecheck & wait`. Expected: all pass.
+**Step 5.** Add to the end of `.gitignore`:
 
-**Step 6.** Commit: `feat: export, merge and machines commands`
+```
+# files from `ai-wrapped export`
+ai-wrapped-*.json
+```
+
+**Step 6.** Run `bun test bin & bun test src/bun & bun run typecheck & wait`. Expected: all pass.
+
+**Step 7.** Commit: `feat: export, merge and machines commands`
 
 ---
 
@@ -964,9 +1021,9 @@ ai-wrapped machines                  # what is merged here
 ai-wrapped machines remove laptop
 ```
 
-From then on every command on the main machine counts both, `share` included. To update, export and merge again: the new file replaces that machine's old one. If the new file lacks sessions the old one had, `merge` stops and says what to do.
+From then on every command on the main machine counts both, `share` included. To update, export and merge again: the new file replaces that machine's old one. If the new file is older or lacks sessions the old one had, `merge` stops and says what to do. Run one of these commands at a time.
 
-The file has numbers, model names, repository names, log file names and session ids. It has no prompts, folders or branches. Nothing is uploaded; you move the file yourself. If you rename a machine with `--name`, remove its old name on the main machine.
+The file has numbers, model names, log file names, session ids and the name of the folder each session ran in, which the wrapped shows as the repository. It has no prompts, full paths or branches. Nothing is uploaded; you move the file yourself. If you rename a machine with `--name`, remove its old name on the main machine.
 ````
 
 **Step 2.** Commit: `docs: merging several machines`
@@ -975,7 +1032,7 @@ The file has numbers, model names, repository names, log file names and session 
 
 ## Task 5: Verify
 
-1. Run all tests as described under Checks. Expected: 250 earlier tests and 20 new ones pass.
+1. Run all tests as described under Checks. Expected: 250 earlier tests and 22 new ones pass.
 2. With a temporary `HOME` that has a copy of `~/.ai-wrapped`, export with `--no-scan --name other`, merge that file and compare `stats --no-scan` before and after. Expected: the same numbers. Delete the copy.
 3. Search the exported file for `/Users/`. Expected: nothing.
 4. On a second real Machine: export, copy, merge, open the dashboard. Only the owner can do this one.
@@ -983,4 +1040,4 @@ The file has numbers, model names, repository names, log file names and session 
 ## Not in this plan
 
 - Figures per Machine. Each merged session stays under its Machine's name, so this can come later without a new file format.
-- An existing bug: when a Kimi log is deleted while another one is still there, its session disappears from the stats. The "file that moved" cleanup in `src/bun/scan.ts` compares file names, and all Kimi logs are named `wire.jsonl`. It needs its own fix and pull request.
+- An existing bug: when a log of Grok, Kimi, Codebuff or Antigravity is deleted while another one is still there, its session disappears from the stats. The "file that moved" cleanup in `src/bun/scan.ts` compares file names, and these agents give every log the same one. On a Machine that uses them, the next merge is then refused as lacking a session; the message names deleted logs as a cause. It needs its own fix and pull request.

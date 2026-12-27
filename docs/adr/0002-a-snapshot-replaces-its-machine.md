@@ -19,6 +19,7 @@ We chose replacing over adding because nothing identifies a session reliably acr
 ## Consequences
 
 - A Snapshot that lacks any session the old one had is refused unless the user passes `--replace`. This also catches another Machine with the same name. The check counts sessions per log and id, without start times, so it can miss a lost Kimi session when a new one takes its place.
+- A Snapshot exported before the one already merged is refused the same way.
 - A log that was copied to another Machine counts once, recognised by agent, file name, session id and start time. This only applies between Machines, never within one. It can miss Cursor sessions.
 - A Machine is known by its name. After a rename, the old name has to be removed by hand.
 - A Snapshot has only the Machine's own sessions, so a new main Machine needs every Snapshot merged again.
