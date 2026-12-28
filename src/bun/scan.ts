@@ -5,6 +5,7 @@ import { combineMachines, machinesFileState, readMergedMachines, toSnapshotSessi
 import { normalizeSession } from "./normalizer";
 import { parseFile } from "./parsers";
 import type { RawParsedSession } from "./parsers/types";
+import type { Session } from "./session-schema";
 import {
   dailyStoreNeedsTimeZoneBackfill,
   readScanState,
@@ -34,6 +35,9 @@ type CacheEntry = SessionCacheEntry;
 const T3_STATE_KEY = "t3:usage-cache";
 const MACHINES_STATE_KEY = "machines:file";
 type Candidate = Awaited<ReturnType<typeof discoverAll>>[number];
+
+const sessionKey = (session: Session) =>
+  JSON.stringify([fileKey(session.source, session.filePath), session.id, session.startTime]);
 
 /** Message ids that carry usage in a parsed Claude file. */
 const usageIds = (parsed: RawParsedSession[]): string[] => {
@@ -132,9 +136,25 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
     scanned += 1;
   }
 
+  // Keep sessions from deleted logs unless a discoverable log has the same session.
+  const livePaths = new Set(candidates.map((candidate) => candidate.path));
+  const liveSessions = new Set<string>();
+  for (const path of livePaths) {
+    for (const session of entries[path]?.sessions ?? []) liveSessions.add(sessionKey(session));
+  }
+  let moved = 0;
+  for (const [path, entry] of Object.entries(entries)) {
+    if (path.startsWith(T3_KEY_PREFIX) || livePaths.has(path)) continue;
+    const sessions = entry.sessions.filter((session) => !liveSessions.has(sessionKey(session)));
+    if (sessions.length === entry.sessions.length) continue;
+    if (sessions.length > 0) entry.sessions = sessions;
+    else delete entries[path];
+    moved += 1;
+  }
+
   // Re-read files whose copied messages now belong to another file (or back).
   let reassigned = 0;
-  if (changed.length > 0) {
+  if (changed.length > 0 || moved > 0) {
     const owner = ownerIndex(entries);
     const byPath = new Map(candidates.map((candidate) => [candidate.path, candidate]));
     for (const [path, entry] of Object.entries(entries)) {
@@ -148,20 +168,6 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
         entries[path] = next;
         reassigned += 1;
       }
-    }
-  }
-
-  // A file that moved (Codex archives old rollouts) is the same file: keep
-  // the copy we can still read.
-  const liveKeys = new Set(candidates.map((candidate) => fileKey(candidate.source, candidate.path)));
-  const livePaths = new Set(candidates.map((candidate) => candidate.path));
-  let moved = 0;
-  for (const [path, entry] of Object.entries(entries)) {
-    if (path.startsWith(T3_KEY_PREFIX) || livePaths.has(path)) continue;
-    const source = entry.sessions[0]?.source;
-    if (source && liveKeys.has(fileKey(source, path))) {
-      delete entries[path];
-      moved += 1;
     }
   }
 

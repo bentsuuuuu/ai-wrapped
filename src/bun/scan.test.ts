@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 // Runs real scans in a child process with its own HOME, so the user's
 // ~/.ai-wrapped and agent logs are never touched.
 const SCRIPT = `
+// Remote pricing is unrelated to the usage totals these fixtures assert.
+globalThis.fetch = async () => new Response(null, { status: 503 });
 const { runScan } = await import(${JSON.stringify(join(import.meta.dir, "scan.ts"))});
 const { readDailyStore } = await import(${JSON.stringify(join(import.meta.dir, "store.ts"))});
 await runScan({ timeZone: "UTC" });
@@ -15,13 +17,18 @@ console.log(JSON.stringify({ input: sum("inputTokens"), output: sum("outputToken
 `;
 
 const scanIn = async (home: string) => {
-  const proc = Bun.spawn(["bun", "-e", SCRIPT], {
-    env: { ...process.env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: "", T3_HOME: "", CODEX_HOME: "" },
+  const proc = Bun.spawn([process.execPath, "--no-env-file", "-e", SCRIPT], {
+    cwd: home,
+    env: { HOME: home, USERPROFILE: home },
     stdout: "pipe",
     stderr: "pipe",
   });
-  const out = await new Response(proc.stdout).text();
-  await proc.exited;
+  const [out, err, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  if (exitCode !== 0) throw new Error(`Scan exited with ${exitCode}: ${err}`);
   return JSON.parse(out.trim().split("\n").pop() ?? "{}") as { input: number; output: number; sessions: number };
 };
 
@@ -35,6 +42,15 @@ const assistant = (id: string, at: string, input: number, output: number, block:
 });
 const user = (uuid: string, at: string, text: string) => ({ type: "user", uuid, sessionId: "x", timestamp: at, message: { role: "user", content: text } });
 const write = (path: string, lines: unknown[]) => writeFileSync(path, lines.map((line) => JSON.stringify(line)).join("\n") + "\n");
+
+const withHome = async (testScan: (home: string) => Promise<void>) => {
+  const home = mkdtempSync(join(tmpdir(), "aiw-scan-"));
+  try {
+    await testScan(home);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+};
 
 test("a message logged on several lines, and copied into a fork, counts once; later scans keep other sessions", async () => {
   const home = mkdtempSync(join(tmpdir(), "aiw-scan-"));
@@ -83,3 +99,138 @@ test("a message logged on several lines, and copied into a fork, counts once; la
     rmSync(home, { recursive: true, force: true });
   }
 }, 60_000);
+
+const dshDir = (home: string, id: string) => join(home, ".dsh", "sessions", "project", id);
+const dshLog = (id: string, at: string, input: number) => [
+  { type: "session", version: 4, id, cwd: "/work/app" },
+  { type: "assistant/message", time: Date.parse(at), data: { turn: 1, step: 1, usage: { inputTokens: input, outputTokens: 5 } } },
+];
+const firstStart = "2026-03-01T10:00:00Z";
+const secondStart = "2026-03-01T11:00:00Z";
+
+const sharedNameLogs = {
+  Grok: (home: string, id: string, at: string, input: number) => {
+    const path = join(home, ".grok", "sessions", "project", id, "updates.jsonl");
+    mkdirSync(dirname(path), { recursive: true });
+    write(path, [{ params: { _meta: { agentTimestampMs: Date.parse(at), usage: { inputTokens: input, outputTokens: 5, totalTokens: input + 5 } } } }]);
+    return path;
+  },
+  Kimi: (home: string, id: string, at: string, input: number) => {
+    const path = join(home, ".kimi", "sessions", "project", id, "wire.jsonl");
+    mkdirSync(dirname(path), { recursive: true });
+    write(path, [{ type: "usage.record", usage_scope: "turn", time: Date.parse(at), model: "kimi-code/k2", usage: { input_other: input, output: 5 } }]);
+    return path;
+  },
+  Codebuff: (home: string, id: string, at: string, input: number) => {
+    const path = join(home, ".config", "manicode", "projects", "project", "chats", id, "chat-messages.json");
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, JSON.stringify([{
+      id: "message", role: "assistant", timestamp: at,
+      metadata: { model: "claude-sonnet-4-5", usage: { inputTokens: input, outputTokens: 5 } },
+    }]));
+    return path;
+  },
+  Antigravity: (home: string, id: string, at: string, input: number) => {
+    const path = join(home, ".gemini", "antigravity-cli", "brain", id, ".system_generated", "logs", "transcript_full.jsonl");
+    mkdirSync(dirname(path), { recursive: true });
+    write(path, [{ type: "PLANNER_RESPONSE", created_at: at, input_tokens: input, output_tokens: 5 }]);
+    return path;
+  },
+  DeepSeek: (home: string, id: string, at: string, input: number) => {
+    const dir = dshDir(home, id);
+    mkdirSync(dir, { recursive: true });
+    const path = join(dir, "session.jsonl");
+    write(path, dshLog(id, at, input));
+    return path;
+  },
+};
+
+test.each(Object.entries(sharedNameLogs))("%s keeps sessions from a deleted log that shares its name", async (_agent, writeLog) => {
+  await withHome(async (home) => {
+    const deleted = writeLog(home, "first", firstStart, 10);
+    writeLog(home, "second", secondStart, 20);
+    const totals = { input: 30, output: 10, sessions: 2 };
+    expect(await scanIn(home)).toEqual(totals);
+    rmSync(deleted);
+    expect(await scanIn(home)).toEqual(totals);
+    expect(await scanIn(home)).toEqual(totals);
+  });
+});
+
+test.each([0, 1])("counts an archived Codex rollout once with %i new usage events", async (growth) => {
+  await withHome(async (home) => {
+    const live = join(home, ".codex", "sessions", "2026", "03", "01");
+    const archived = join(home, ".codex", "archived_sessions");
+    mkdirSync(live, { recursive: true });
+    mkdirSync(archived, { recursive: true });
+    const name = "rollout-2026-03-01T10-00-00-test.jsonl";
+    const usage = (timestamp: string, input: number, output: number) => ({
+      type: "event_msg", timestamp,
+      payload: { type: "token_count", info: { total_token_usage: { input_tokens: input, output_tokens: output } } },
+    });
+    const log = [
+      { type: "session_meta", timestamp: firstStart, payload: { id: "rollout-test", cwd: "/work/app", model_provider: "openai" } },
+      usage("2026-03-01T10:00:05Z", 10, 5),
+    ];
+    write(join(live, name), log);
+    expect(await scanIn(home)).toEqual({ input: 10, output: 5, sessions: 1 });
+
+    renameSync(join(live, name), join(archived, name));
+    if (growth) write(join(archived, name), [...log, usage("2026-03-01T10:01:00Z", 30, 15)]);
+    const totals = { input: growth ? 30 : 10, output: growth ? 15 : 5, sessions: 1 };
+    expect(await scanIn(home)).toEqual(totals);
+    expect(await scanIn(home)).toEqual(totals);
+  });
+});
+
+test.each([
+  { otherSession: false, keepOld: false },
+  { otherSession: true, keepOld: false },
+  { otherSession: false, keepOld: true },
+  { otherSession: true, keepOld: true },
+])("counts the newest DeepSeek generation once ($otherSession other session, $keepOld old file kept)", async ({ otherSession, keepOld }) => {
+  await withHome(async (home) => {
+    const old = sharedNameLogs.DeepSeek(home, "first", firstStart, 10);
+    if (otherSession) sharedNameLogs.DeepSeek(home, "second", secondStart, 20);
+    const initial = otherSession ? { input: 30, output: 10, sessions: 2 } : { input: 10, output: 5, sessions: 1 };
+    expect(await scanIn(home)).toEqual(initial);
+
+    if (!keepOld) rmSync(old);
+    write(join(dirname(old), "session.v2.jsonl"), dshLog("first", firstStart, 30));
+    const totals = { ...initial, input: initial.input + 20 };
+    expect(await scanIn(home)).toEqual(totals);
+    expect(await scanIn(home)).toEqual(totals);
+  });
+});
+
+test("keeps a deleted Claude session when a fork still has copies of its messages", async () => {
+  await withHome(async (home) => {
+    const project = join(home, ".claude", "projects", "-work-app");
+    mkdirSync(project, { recursive: true });
+    const original = join(project, "a-original.jsonl");
+    const first = [user("u1", firstStart, "hello"), assistant("msg_a", firstStart, 10, 5, "text")];
+    write(original, first);
+    write(join(project, "b-fork.jsonl"), [...first, user("u2", secondStart, "next"), assistant("msg_b", secondStart, 20, 5, "text")]);
+    const totals = { input: 30, output: 10, sessions: 2 };
+    expect(await scanIn(home)).toEqual(totals);
+    rmSync(original);
+    expect(await scanIn(home)).toEqual(totals);
+    expect(await scanIn(home)).toEqual(totals);
+  });
+});
+
+test("keeps the usage owned by a Claude log that moved to a later path", async () => {
+  await withHome(async (home) => {
+    const projects = join(home, ".claude", "projects");
+    const from = join(projects, "a-project");
+    const to = join(projects, "b-project");
+    mkdirSync(from, { recursive: true });
+    mkdirSync(to, { recursive: true });
+    write(join(from, "original.jsonl"), [user("u1", firstStart, "hello"), assistant("msg_a", firstStart, 10, 5, "text")]);
+    const totals = { input: 10, output: 5, sessions: 1 };
+    expect(await scanIn(home)).toEqual(totals);
+    renameSync(join(from, "original.jsonl"), join(to, "original.jsonl"));
+    expect(await scanIn(home)).toEqual(totals);
+    expect(await scanIn(home)).toEqual(totals);
+  });
+});

@@ -1048,4 +1048,4 @@ The file has numbers, model names, log file names, session ids and the name of t
 ## Not in this plan
 
 - Figures per Machine. Each merged session stays under its Machine's name, so this can come later without a new file format.
-- An existing bug: when a log of Grok, Kimi, Codebuff, Antigravity or DeepSeek Harness (`session.jsonl`) is deleted while another one is still there, its session disappears from the stats. The "file that moved" cleanup in `src/bun/scan.ts` compares file names, and these agents give every log the same one. On a Machine that uses them, the next merge is then refused as lacking a session; the message names deleted logs as a cause. It needs its own fix and pull request.
+- A later fix made scans keep sessions from deleted logs unless a live log has the same agent, log name, session ID, and start time. Scans and Snapshots now use `session.jsonl` for every DeepSeek Harness log generation.

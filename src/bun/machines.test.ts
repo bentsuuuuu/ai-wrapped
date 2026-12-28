@@ -132,6 +132,22 @@ describe("mergeSnapshots", () => {
     expect(merged[0]?.sessions).toEqual(grown);
   });
 
+  test("accepts a new Snapshot after a DeepSeek log changes generation", () => {
+    const deepseek = { ...own, source: "deepseek" as const };
+    const before = toSnapshotSession({ ...deepseek, filePath: "/logs/s1/session.jsonl" });
+    const after = toSnapshotSession({ ...deepseek, filePath: "/logs/s1/session.v2.jsonl.zstd", messageCount: 3 });
+    const merged = mergeSnapshots([], [snapshot("laptop", [before])], { now });
+    expect(mergeSnapshots(merged, [snapshot("laptop", [after])], { now })[0]?.sessions).toEqual([after]);
+    expect(after.file).toBe("session.jsonl");
+  });
+
+  test("replaces a Snapshot exported before DeepSeek log names were normalized", () => {
+    const before = session({ source: "deepseek", file: "session.v2.jsonl.zstd" });
+    const after = session({ source: "deepseek", file: "session.jsonl", messageCount: 3 });
+    const merged = mergeSnapshots([], [snapshot("laptop", [before])], { now });
+    expect(mergeSnapshots(merged, [snapshot("laptop", [after])], { now })[0]?.sessions).toEqual([after]);
+  });
+
   test("other machines stay", () => {
     expect(mergeSnapshots(first, [snapshot("desktop", [session()])], { now }).map((entry) => entry.name)).toEqual(["laptop", "desktop"]);
   });
