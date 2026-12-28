@@ -40,3 +40,6 @@ dist-site
 
 # screenshot runs (scripts/shots.ts)
 .shots/
+
+# files from `ai-wrapped export`
+ai-wrapped-*.json

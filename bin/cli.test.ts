@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decodeShareData } from "../src/shared/shareData";
@@ -135,3 +135,105 @@ test("share --dry-run prints a chosen theme, and nothing new for Classic", async
   expect(Object.keys(classic!)).toEqual(["notes", "recap", "stories"]);
   expect(classic).toEqual(plain!);
 }, 20_000);
+
+/* ---------------- several machines ---------------- */
+
+const machineHome = (id: string, messages: string[], daysAgo = 0) => {
+  const dir = mkdtempSync(join(tmpdir(), "aiw-machine-"));
+  const project = join(dir, ".claude", "projects", "-work-app");
+  mkdirSync(project, { recursive: true });
+  const at = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+  writeFileSync(
+    join(project, `${id}.jsonl`),
+    messages
+      .map((message) =>
+        JSON.stringify({
+          type: "assistant",
+          uuid: message,
+          sessionId: id,
+          timestamp: at,
+          message: { id: message, role: "assistant", model: "claude-sonnet-4-5", content: [{ type: "text" }], usage: { input_tokens: 100, output_tokens: 1 } },
+        }),
+      )
+      .join("\n") + "\n",
+  );
+  return dir;
+};
+const sessionsIn = async (dir: string) => JSON.parse((await cliIn(dir, "stats", "--range", "last7", "--no-scan")).out).totals.sessions as number;
+
+test("export on one machine, merge on another, merge again, then remove", async () => {
+  const main = machineHome("main", ["m1"]);
+  const laptop = machineHome("laptop", ["l1"]);
+  try {
+    const file = join(laptop, "out.json");
+    const exported = await cliIn(laptop, "export", "--name", "laptop", "--out", file);
+    expect(exported).toMatchObject({ code: 0, out: `${file}\n` });
+
+    expect(await cliIn(main, "merge", file)).toMatchObject({ code: 0 });
+    expect(await sessionsIn(main)).toBe(2);
+    expect(await cliIn(main, "merge", file)).toMatchObject({ code: 0 });
+    expect(await sessionsIn(main)).toBe(2);
+
+    // This machine's own Snapshot has only its own sessions.
+    const own = join(main, "own.json");
+    await cliIn(main, "export", "--name", "main", "--out", own);
+    expect((await Bun.file(own).json()).sessions).toHaveLength(1);
+
+    expect((await cliIn(main, "machines")).out).toContain("laptop: 1 sessions");
+    expect((await cliIn(main, "machines", "remove", "desktop")).err).toContain('Merged here: "laptop"');
+    expect(await cliIn(main, "machines", "remove", "laptop")).toMatchObject({ code: 0 });
+    expect(await sessionsIn(main)).toBe(1);
+  } finally {
+    for (const dir of [main, laptop]) rmSync(dir, { recursive: true, force: true });
+  }
+}, 60_000);
+
+test("one bad file stops the whole merge", async () => {
+  const main = machineHome("main", ["m1"]);
+  const laptop = machineHome("laptop", ["l1"]);
+  try {
+    const good = join(laptop, "good.json");
+    const bad = join(laptop, "bad.json");
+    await cliIn(laptop, "export", "--name", "laptop", "--out", good);
+    writeFileSync(bad, "{}");
+    const result = await cliIn(main, "merge", good, bad);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("bad.json: not a Snapshot");
+    expect(existsSync(join(main, ".ai-wrapped", "machines.json"))).toBe(false);
+  } finally {
+    for (const dir of [main, laptop]) rmSync(dir, { recursive: true, force: true });
+  }
+}, 60_000);
+
+test("a damaged machines.json stops the scan instead of dropping the other machines", async () => {
+  const main = machineHome("main", ["m1"]);
+  try {
+    mkdirSync(join(main, ".ai-wrapped"), { recursive: true });
+    for (const damaged of ["{", '{"version":1,"name":null,"machines":[{"name":"x"}]}']) {
+      writeFileSync(join(main, ".ai-wrapped", "machines.json"), damaged);
+      const result = await cliIn(main, "stats");
+      expect(result.code).toBe(1);
+      expect(result.err).toContain("Can't read");
+    }
+  } finally {
+    rmSync(main, { recursive: true, force: true });
+  }
+}, 60_000);
+
+test("a merge whose scan failed is counted by the next scan", async () => {
+  const main = machineHome("main", ["m1"]);
+  const laptop = machineHome("laptop", ["l1"]);
+  try {
+    const file = join(laptop, "out.json");
+    const daily = join(main, ".ai-wrapped", "daily.json");
+    await cliIn(laptop, "export", "--name", "laptop", "--out", file);
+    await cliIn(main, "stats");
+    chmodSync(daily, 0o444);
+    expect(await cliIn(main, "merge", file)).toMatchObject({ code: 1 });
+    chmodSync(daily, 0o644);
+    await cliIn(main, "stats");
+    expect(await sessionsIn(main)).toBe(2);
+  } finally {
+    for (const dir of [main, laptop]) rmSync(dir, { recursive: true, force: true });
+  }
+}, 60_000);
