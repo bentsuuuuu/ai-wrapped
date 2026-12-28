@@ -1,5 +1,6 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -107,6 +108,9 @@ const dshLog = (id: string, at: string, input: number) => [
 ];
 const firstStart = "2026-03-01T10:00:00Z";
 const secondStart = "2026-03-01T11:00:00Z";
+const kimiUsage = (at: string, input: number) => ({
+  type: "usage.record", usage_scope: "turn", time: Date.parse(at), model: "kimi-code/k2", usage: { input_other: input, output: 5 },
+});
 
 const sharedNameLogs = {
   Grok: (home: string, id: string, at: string, input: number) => {
@@ -118,7 +122,7 @@ const sharedNameLogs = {
   Kimi: (home: string, id: string, at: string, input: number) => {
     const path = join(home, ".kimi", "sessions", "project", id, "wire.jsonl");
     mkdirSync(dirname(path), { recursive: true });
-    write(path, [{ type: "usage.record", usage_scope: "turn", time: Date.parse(at), model: "kimi-code/k2", usage: { input_other: input, output: 5 } }]);
+    write(path, [kimiUsage(at, input)]);
     return path;
   },
   Codebuff: (home: string, id: string, at: string, input: number) => {
@@ -153,6 +157,106 @@ test.each(Object.entries(sharedNameLogs))("%s keeps sessions from a deleted log 
     expect(await scanIn(home)).toEqual(totals);
     rmSync(deleted);
     expect(await scanIn(home)).toEqual(totals);
+    expect(await scanIn(home)).toEqual(totals);
+  });
+});
+
+test("keeps a deleted Grok session with the same start as another", async () => {
+  await withHome(async (home) => {
+    const deleted = sharedNameLogs.Grok(home, "first", firstStart, 10);
+    sharedNameLogs.Grok(home, "second", firstStart, 20);
+    expect((await scanIn(home)).input).toBe(30);
+    rmSync(deleted);
+    expect(await scanIn(home)).toEqual({ input: 30, output: 10, sessions: 2 });
+  });
+});
+
+test("counts a Cursor transcript once after it moves and grows", async () => {
+  await withHome(async (home) => {
+    const transcript = (project: string) =>
+      join(home, ".cursor", "projects", project, "agent-transcripts", "abc", "abc.jsonl");
+    const before = transcript("before");
+    const after = transcript("after");
+    const first = { role: "user", message: { content: [{ type: "text", text: "hello" }] } };
+    mkdirSync(dirname(before), { recursive: true });
+    mkdirSync(dirname(after), { recursive: true });
+    write(before, [first]);
+    utimesSync(before, new Date(firstStart), new Date(firstStart));
+    expect((await scanIn(home)).sessions).toBe(1);
+
+    renameSync(before, after);
+    write(after, [first, { role: "assistant", message: { content: [{ type: "text", text: "reply" }] } }]);
+    utimesSync(after, new Date(secondStart), new Date(secondStart));
+    expect((await scanIn(home)).sessions).toBe(1);
+  });
+});
+
+test("counts a Codebuff chat once after its project folder is renamed", async () => {
+  await withHome(async (home) => {
+    sharedNameLogs.Codebuff(home, "chat", firstStart, 10);
+    const projects = join(home, ".config", "manicode", "projects");
+    const totals = { input: 10, output: 5, sessions: 1 };
+    expect(await scanIn(home)).toEqual(totals);
+    renameSync(join(projects, "project"), join(projects, "renamed"));
+    expect(await scanIn(home)).toEqual(totals);
+  });
+});
+
+test("keeps a deleted Kimi log when a fork shares its first turn", async () => {
+  await withHome(async (home) => {
+    const original = sharedNameLogs.Kimi(home, "first", firstStart, 10);
+    const fork = join(dirname(original), "agents", "fork", "wire.jsonl");
+    mkdirSync(dirname(fork), { recursive: true });
+    write(original, [kimiUsage(firstStart, 10), kimiUsage(secondStart, 100)]);
+    write(fork, [kimiUsage(firstStart, 10), kimiUsage(secondStart, 20)]);
+    const totals = { input: 140, output: 20, sessions: 2 };
+    expect(await scanIn(home)).toEqual(totals);
+    rmSync(original);
+    expect(await scanIn(home)).toEqual(totals);
+  });
+});
+
+test("rebuilds totals when one copy of a Kimi log disappears from its two roots", async () => {
+  await withHome(async (home) => {
+    const original = sharedNameLogs.Kimi(home, "first", firstStart, 10);
+    const copy = join(home, ".kimi-code", "sessions", "other-project", "first", "wire.jsonl");
+    mkdirSync(dirname(copy), { recursive: true });
+    write(copy, [kimiUsage(firstStart, 10)]);
+    expect((await scanIn(home)).sessions).toBe(2);
+    rmSync(original);
+    expect(await scanIn(home)).toEqual({ input: 10, output: 5, sessions: 1 });
+  });
+});
+
+test("keeps a missing session from a Goose database that moved", async () => {
+  await withHome(async (home) => {
+    const original = join(home, ".local", "share", "goose", "sessions", "sessions.db");
+    const moved = join(home, "Library", "Application Support", "goose", "sessions", "sessions.db");
+    mkdirSync(dirname(original), { recursive: true });
+    mkdirSync(dirname(moved), { recursive: true });
+    const db = new Database(original);
+    try {
+      db.run(`CREATE TABLE sessions (
+        id TEXT, model_config_json TEXT, created_at TEXT,
+        input_tokens INTEGER, output_tokens INTEGER, total_tokens INTEGER,
+        accumulated_input_tokens INTEGER, accumulated_output_tokens INTEGER, accumulated_total_tokens INTEGER
+      )`);
+      const insert = db.query("INSERT INTO sessions VALUES (?, ?, ?, ?, 5, NULL, NULL, NULL, NULL)");
+      const model = '{"model_name":"gpt-5"}';
+      insert.run("stays", model, firstStart, 10);
+      insert.run("gone", model, secondStart, 20);
+    } finally {
+      db.close();
+    }
+    const totals = { input: 30, output: 10, sessions: 2 };
+    expect(await scanIn(home)).toEqual(totals);
+    renameSync(original, moved);
+    const movedDb = new Database(moved);
+    try {
+      movedDb.run("DELETE FROM sessions WHERE id = 'gone'");
+    } finally {
+      movedDb.close();
+    }
     expect(await scanIn(home)).toEqual(totals);
   });
 });
@@ -232,5 +336,22 @@ test("keeps the usage owned by a Claude log that moved to a later path", async (
     renameSync(join(from, "original.jsonl"), join(to, "original.jsonl"));
     expect(await scanIn(home)).toEqual(totals);
     expect(await scanIn(home)).toEqual(totals);
+  });
+});
+
+test("counts Claude usage when the owning copy disappears and the live copy is unchanged", async () => {
+  await withHome(async (home) => {
+    const projects = join(home, ".claude", "projects");
+    const from = join(projects, "a-project");
+    const to = join(projects, "b-project");
+    mkdirSync(from, { recursive: true });
+    mkdirSync(to, { recursive: true });
+    const log = [user("u1", firstStart, "hello"), assistant("msg_a", firstStart, 10, 5, "text")];
+    const original = join(from, "original.jsonl");
+    write(original, log);
+    write(join(to, "original.jsonl"), log);
+    expect((await scanIn(home)).input).toBe(10);
+    rmSync(original);
+    expect(await scanIn(home)).toEqual({ input: 10, output: 5, sessions: 1 });
   });
 });

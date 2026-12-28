@@ -215,8 +215,15 @@ const countLost = (before: SnapshotSession[], after: SnapshotSession[]): number 
   const left = new Map<string, number>();
   const key = (session: SnapshotSession) => JSON.stringify([session.source, logName(session.source, session.file), session.id]);
   for (const session of after) left.set(key(session), (left.get(key(session)) ?? 0) + 1);
+  const seenDeepSeek = new Set<string>();
   let lost = 0;
   for (const session of before) {
+    // Older Snapshots could record the same DeepSeek session under several log generations.
+    if (session.source === "deepseek") {
+      const fullKey = sessionKey(session);
+      if (seenDeepSeek.has(fullKey)) continue;
+      seenDeepSeek.add(fullKey);
+    }
     const remaining = left.get(key(session)) ?? 0;
     if (remaining > 0) left.set(key(session), remaining - 1);
     else lost += 1;
@@ -244,7 +251,7 @@ export const mergeSnapshots = (
     if (lost > 0) {
       throw new Error(
         `The new file lacks ${lost} of the ${old.sessions.length} sessions "${machine}" has here. ` +
-          "Is it another machine with the same name, or was it set up again? " +
+          "Is it another machine with the same name, was it set up again, or were logs deleted there? " +
           "To keep both, export again with another --name. To drop the old sessions, merge with --replace.",
       );
     }

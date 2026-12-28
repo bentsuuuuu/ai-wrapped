@@ -36,8 +36,19 @@ const T3_STATE_KEY = "t3:usage-cache";
 const MACHINES_STATE_KEY = "machines:file";
 type Candidate = Awaited<ReturnType<typeof discoverAll>>[number];
 
-const sessionKey = (session: Session) =>
-  JSON.stringify([fileKey(session.source, session.filePath), session.id, session.startTime]);
+const sessionKey = ({ source, filePath, id, startTime }: Session) => {
+  const log = fileKey(source, filePath);
+  // Cursor can use the file's modification time as its start time.
+  if (source === "cursor") return JSON.stringify([log, id]);
+  // Codebuff includes the project folder in the id. It can be renamed.
+  if (source === "codebuff") return JSON.stringify([log, id.split("/").at(-1), startTime]);
+  // Kimi forks copy the first turns. Their paths below the project hash differ.
+  if (source === "kimi") {
+    const sessionPath = filePath.replaceAll("\\", "/").split(/\/\.kimi(?:-code)?\/sessions\/[^/]+\//).at(-1);
+    return JSON.stringify([log, id, startTime, sessionPath]);
+  }
+  return JSON.stringify([log, id, startTime]);
+};
 
 /** Message ids that carry usage in a parsed Claude file. */
 const usageIds = (parsed: RawParsedSession[]): string[] => {
