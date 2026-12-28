@@ -1,1 +1,2 @@
 {"ts":"2026-12-28T08:10:02.276Z","harness":"codex","model":"gpt-6.2-sol","account":null,"provider":"openai","in":null,"out":null,"cache_read":null,"task":"Keep sessions from deleted agent logs in ai-wrapped statistics and Snapshots"}
+{"ts":"2026-12-28T08:41:59.432Z","harness":"codex","model":"gpt-6.2-sol","account":null,"provider":"openai","in":null,"out":null,"cache_read":null,"task":"Refine moved-log identity and deleted Claude fork accounting in ai-wrapped"}
