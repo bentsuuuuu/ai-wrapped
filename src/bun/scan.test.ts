@@ -1,8 +1,9 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { SessionCache } from "./store";
 
 // Runs real scans in a child process with its own HOME, so the user's
 // ~/.ai-wrapped and agent logs are never touched.
@@ -353,5 +354,69 @@ test("counts Claude usage when the owning copy disappears and the live copy is u
     expect((await scanIn(home)).input).toBe(10);
     rmSync(original);
     expect(await scanIn(home)).toEqual({ input: 10, output: 5, sessions: 1 });
+  });
+});
+
+test("a deleted Claude log keeps ownership when a new fork sorts before it", async () => {
+  await withHome(async (home) => {
+    const project = join(home, ".claude", "projects", "project");
+    mkdirSync(project, { recursive: true });
+    const original = join(project, "b-original.jsonl");
+    const shared = assistant("msg_a", firstStart, 10, 5, "text");
+    write(original, [shared]);
+    expect((await scanIn(home)).input).toBe(10);
+    rmSync(original);
+    write(join(project, "a-fork.jsonl"), [shared, assistant("msg_b", secondStart, 1100, 5, "text")]);
+    expect((await scanIn(home)).input).toBe(1110);
+  });
+});
+
+test("a deleted Claude fork cannot claim usage that it skipped", async () => {
+  await withHome(async (home) => {
+    const projects = join(home, ".claude", "projects");
+    const from = join(projects, "a-project");
+    const to = join(projects, "b-project");
+    mkdirSync(from, { recursive: true });
+    mkdirSync(to, { recursive: true });
+    const original = join(from, "a-original.jsonl");
+    const fork = join(from, "b-fork.jsonl");
+    const shared = assistant("msg_a", firstStart, 10, 5, "text");
+    write(original, [shared]);
+    write(fork, [shared, assistant("msg_b", secondStart, 100, 5, "text")]);
+    expect((await scanIn(home)).input).toBe(110);
+    rmSync(fork);
+    renameSync(original, join(to, "a-original.jsonl"));
+    expect((await scanIn(home)).input).toBe(110);
+  });
+});
+
+test("repairs skipped Claude usage on an unchanged scan, then leaves the cache alone", async () => {
+  await withHome(async (home) => {
+    const project = join(home, ".claude", "projects", "project");
+    mkdirSync(project, { recursive: true });
+    const owner = join(project, "a-owner.jsonl");
+    const log = [assistant("msg_a", firstStart, 10, 5, "text")];
+    write(owner, log);
+    write(join(project, "b-copy.jsonl"), log);
+    expect((await scanIn(home)).input).toBe(10);
+
+    // Simulate an older scan that dropped the owner without reassigning its usage.
+    rmSync(owner);
+    const cachePath = join(home, ".ai-wrapped", "sessions.json");
+    const dailyPath = join(home, ".ai-wrapped", "daily.json");
+    const cache = JSON.parse(readFileSync(cachePath, "utf8")) as SessionCache;
+    cache.files = Object.fromEntries(Object.entries(cache.files).filter(([path]) => path.endsWith("/b-copy.jsonl")));
+    expect(Object.values(cache.files)[0]?.skipped).toHaveLength(1);
+    writeFileSync(cachePath, JSON.stringify(cache));
+    writeFileSync(dailyPath, "{}");
+    const totals = { input: 10, output: 5, sessions: 1 };
+    expect(await scanIn(home)).toEqual(totals);
+
+    const stamp = new Date(firstStart);
+    utimesSync(cachePath, stamp, stamp);
+    utimesSync(dailyPath, stamp, stamp);
+    expect(await scanIn(home)).toEqual(totals);
+    expect(statSync(cachePath).mtimeMs).toBe(stamp.getTime());
+    expect(statSync(dailyPath).mtimeMs).toBe(stamp.getTime());
   });
 });

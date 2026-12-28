@@ -61,17 +61,19 @@ const usageIds = (parsed: RawParsedSession[]): string[] => {
 };
 
 /**
- * Forked and resumed Claude Code sessions copy earlier messages, usage
- * included, into a new file. Each message id counts once, in the first file
- * (by path) that has it; the copies carry the same timestamps, so daily
- * totals come out the same whichever file counts it.
+ * Gone Claude logs keep the usage they counted because they cannot be re-read.
+ * For each remaining message id, the first live path that has it counts it.
  */
-const ownerIndex = (entries: Record<string, CacheEntry>) => {
+const ownerIndex = (entries: Record<string, CacheEntry>, livePaths: Set<string>) => {
   const owner = new Map<string, string>();
   for (const [path, entry] of Object.entries(entries)) {
-    for (const id of entry.ids ?? []) {
+    if (!entry.ids) continue;
+    const live = livePaths.has(path);
+    const skipped = live ? undefined : new Set(entry.skipped);
+    for (const id of entry.ids) {
+      if (skipped?.has(id)) continue;
       const current = owner.get(id);
-      if (current === undefined || path < current) owner.set(id, path);
+      if (current === undefined || (livePaths.has(current) && (!live || path < current))) owner.set(id, path);
     }
   }
   return owner;
@@ -114,6 +116,7 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
   const shouldFullScan =
     !cache || Boolean(options.fullScan) || (await dailyStoreNeedsTimeZoneBackfill(aggregationTimeZone));
   const candidates = await discoverAll(options.sources);
+  const livePaths = new Set(candidates.map((candidate) => candidate.path));
   const scanState = await readScanState();
   // Sessions from files that no longer exist stay: agents delete old logs.
   const entries: Record<string, CacheEntry> = cache?.files ?? {};
@@ -128,7 +131,7 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
   let scanned = 0;
   let errors = 0;
   // First guess at which copy counts, from what the last scan saw.
-  const previousOwner = ownerIndex(entries);
+  const previousOwner = ownerIndex(entries, livePaths);
 
   for (const candidate of changed) {
     const entry = await parseEntry(candidate, (ids) => skippedFor(candidate.path, ids, previousOwner));
@@ -148,7 +151,6 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
   }
 
   // Keep sessions from deleted logs unless a discoverable log has the same session.
-  const livePaths = new Set(candidates.map((candidate) => candidate.path));
   const liveSessions = new Set<string>();
   for (const path of livePaths) {
     for (const session of entries[path]?.sessions ?? []) liveSessions.add(sessionKey(session));
@@ -163,22 +165,19 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
     moved += 1;
   }
 
-  // Re-read files whose copied messages now belong to another file (or back).
+  // Recheck ownership even on unchanged scans to repair older cached totals.
+  const owner = changed.length > 0 || moved > 0 ? ownerIndex(entries, livePaths) : previousOwner;
   let reassigned = 0;
-  if (changed.length > 0 || moved > 0) {
-    const owner = ownerIndex(entries);
-    const byPath = new Map(candidates.map((candidate) => [candidate.path, candidate]));
-    for (const [path, entry] of Object.entries(entries)) {
-      if (!entry.ids) continue;
-      const expected = skippedFor(path, entry.ids, owner);
-      if (expected.join("\n") === (entry.skipped ?? []).join("\n")) continue;
-      const candidate = byPath.get(path);
-      if (!candidate) continue;
-      const next = await parseEntry(candidate, () => expected);
-      if (next) {
-        entries[path] = next;
-        reassigned += 1;
-      }
+  for (const candidate of candidates) {
+    const { path } = candidate;
+    const entry = entries[path];
+    if (!entry?.ids) continue;
+    const expected = skippedFor(path, entry.ids, owner);
+    if (expected.join("\n") === (entry.skipped ?? []).join("\n")) continue;
+    const next = await parseEntry(candidate, () => expected);
+    if (next) {
+      entries[path] = next;
+      reassigned += 1;
     }
   }
 
