@@ -60,7 +60,7 @@ Built on top of [agent-sessions](https://github.com/jazzyalex/agent-sessions) se
 - **OpenClaw** — OpenClaw session logs
 - **pi** — pi-agent session logs
 - **Qwen Code** — Qwen chat logs
-- **agy (Antigravity CLI)** — `~/.gemini/antigravity-cli/brain` transcripts
+- **agy (Antigravity CLI)** — `~/.gemini/antigravity-cli/brain` and `~/.gemini/antigravity/brain` transcripts
 - **DeepSeek Harness** — `~/.dsh/sessions` logs (plain or zstd)
 - **Grok CLI** — `~/.grok/sessions/*/*/updates.jsonl`
 - **ZCode (Z.ai)** — `~/.zcode/cli/db/db.sqlite` (`model_usage` rows)
@@ -114,11 +114,11 @@ Themes show in the local app, in images saved from it and in the offline HTML fi
 
 ## Several machines
 
-To count several computers in one wrapped, export on each and merge on your main one:
+To count several computers in one wrapped, export on each and merge on your main one. Every computer needs a version with these commands; when you update, update the main one first.
 
 ```bash
 # on the other machine
-ai-wrapped export                    # writes ai-wrapped-<name>.json; --name and --out change the name and the file
+ai-wrapped export --name laptop      # writes ai-wrapped-laptop.json (or --out file) and remembers the name
 
 # on your main machine, after copying the file over
 ai-wrapped merge ai-wrapped-laptop.json
@@ -126,7 +126,7 @@ ai-wrapped machines                  # what is merged here
 ai-wrapped machines remove laptop
 ```
 
-From then on every command on the main machine counts both, `share` included. `export` writes only that machine's own sessions, never merged ones, so bring every machine's file to the main one. To update, export and merge again: the new file replaces that machine's old one. If the new file is older or lacks sessions the old one had, `merge` stops and says what to do. Run one of these commands at a time.
+From then on every command on the main machine counts both, `share` included. `export` writes only that machine's own sessions, never merged ones, so bring every machine's file to the main one. To update, export and merge again: the new file replaces that machine's old one. If the new file is older or lacks sessions the old one had, `merge` stops and says why. `--replace` merges it anyway, and the sessions it lacks leave your totals. Run one of these commands at a time.
 
 The file has the machine's name (its hostname unless you pass `--name`), when each session started and how long it ran, numbers, model names, log file names, session ids and the name of the folder each session ran in, which the wrapped shows as the repository. It has no prompts, full paths or branches. Nothing is uploaded; you move the file yourself. If you rename a machine with `--name`, remove its old name on the main machine.
 
