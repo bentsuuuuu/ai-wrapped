@@ -126,9 +126,9 @@ ai-wrapped machines                  # what is merged here
 ai-wrapped machines remove laptop
 ```
 
-From then on every command on the main machine counts both, `share` included. To update, export and merge again: the new file replaces that machine's old one. If the new file is older or lacks sessions the old one had, `merge` stops and says what to do. Run one of these commands at a time.
+From then on every command on the main machine counts both, `share` included. `export` writes only that machine's own sessions, never merged ones, so bring every machine's file to the main one. To update, export and merge again: the new file replaces that machine's old one. If the new file is older or lacks sessions the old one had, `merge` stops and says what to do. Run one of these commands at a time.
 
-The file has numbers, model names, log file names, session ids and the name of the folder each session ran in, which the wrapped shows as the repository. It has no prompts, full paths or branches. Nothing is uploaded; you move the file yourself. If you rename a machine with `--name`, remove its old name on the main machine.
+The file has the machine's name (its hostname unless you pass `--name`), when each session started and how long it ran, numbers, model names, log file names, session ids and the name of the folder each session ran in, which the wrapped shows as the repository. It has no prompts, full paths or branches. Nothing is uploaded; you move the file yourself. If you rename a machine with `--name`, remove its old name on the main machine.
 
 ## For agents: the AI Wrapped skill
 

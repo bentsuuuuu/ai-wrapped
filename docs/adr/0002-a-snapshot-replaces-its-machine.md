@@ -20,7 +20,7 @@ We chose replacing over adding because nothing identifies a session reliably acr
 
 - A Snapshot that lacks any session the old one had is refused unless the user passes `--replace`. This also catches another Machine with the same name. The check counts sessions per log and id, without start times, so it can miss a lost Kimi session when a new one takes its place.
 - A Snapshot exported before the one already merged is refused the same way.
-- A log that was copied to another Machine counts once, recognised by agent, file name, session id and start time. This only applies between Machines, never within one. It can miss Cursor sessions.
+- A log that was copied to another Machine counts once, recognised by agent, file name, session id and start time. This only applies between Machines, never within one. It can miss Cursor sessions. When both copies have the same number of messages the main Machine's counts, so a copied Hermes or Goose session that went on elsewhere keeps its old numbers, and a copied Claude log that was also forked can count some messages twice.
 - A Machine is known by its name. After a rename, the old name has to be removed by hand.
 - A Snapshot has only the Machine's own sessions, so a new main Machine needs every Snapshot merged again.
 - Costs stay as the exporting Machine computed them.

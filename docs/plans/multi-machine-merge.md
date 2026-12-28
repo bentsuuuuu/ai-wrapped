@@ -37,6 +37,14 @@ Added after the plan review (Fable 5.2, 2026-12-28):
 - `.gitignore` covers `ai-wrapped-*.json`: `export` writes to the current folder, which here can be a public repository.
 - Accepted: two of these commands running at the same moment can undo each other, because `machines.json` has no lock. The README says to run one at a time.
 
+Changed after the code review (Opus 5.6, 2026-12-28); the code blocks below are from before it:
+
+- Merge checks for an older Snapshot before checking for missing sessions.
+- Unknown agent names are quoted and their control characters escaped in errors.
+- Snapshot tokens and costs may be negative, but they still have to be finite.
+- Export keeps only the file name when a model name is an absolute path. Local totals keep the original name.
+- `machines` accepts only listing or removing one name, `export` rejects bare arguments, and `--help` and `-h` take priority over every command.
+
 ## Checks
 
 The code below was tried on a copy of the repository: typecheck passes and so does every test. On a copy of real stats (2,692 sessions), merging the Machine's own Snapshot under another name left sessions, tokens, cost and active hours unchanged. The Snapshot was 149 KB gzipped.
@@ -1040,4 +1048,4 @@ The file has numbers, model names, log file names, session ids and the name of t
 ## Not in this plan
 
 - Figures per Machine. Each merged session stays under its Machine's name, so this can come later without a new file format.
-- An existing bug: when a log of Grok, Kimi, Codebuff or Antigravity is deleted while another one is still there, its session disappears from the stats. The "file that moved" cleanup in `src/bun/scan.ts` compares file names, and these agents give every log the same one. On a Machine that uses them, the next merge is then refused as lacking a session; the message names deleted logs as a cause. It needs its own fix and pull request.
+- An existing bug: when a log of Grok, Kimi, Codebuff, Antigravity or DeepSeek Harness (`session.jsonl`) is deleted while another one is still there, its session disappears from the stats. The "file that moved" cleanup in `src/bun/scan.ts` compares file names, and these agents give every log the same one. On a Machine that uses them, the next merge is then refused as lacking a session; the message names deleted logs as a cause. It needs its own fix and pull request.
