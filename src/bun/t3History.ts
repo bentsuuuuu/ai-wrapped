@@ -18,6 +18,7 @@ import { readdir, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { SessionSource } from "../shared/schema";
 import { expandHome } from "./discovery/utils";
+import { logName } from "./log-name";
 import { normalizeSession } from "./normalizer";
 import type { SessionEvent } from "./session-schema";
 import type { SessionCacheEntry } from "./store";
@@ -61,8 +62,8 @@ export const findT3Cache = async (): Promise<T3CacheFile | null> => {
 
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0);
 
-/** Same file wherever it lives (Codex moves rollouts into archived_sessions). */
-export const fileKey = (source: string, path: string) => `${source}:${basename(path)}`;
+/** Log name scoped to an agent, independent of its folder. */
+export const fileKey = (source: SessionSource, path: string) => `${source}:${logName(source, path)}`;
 
 const sessionIdFor = (source: SessionSource, path: string) => {
   if (source === "claude" && path.includes("/subagents/")) return basename(dirname(dirname(path)));

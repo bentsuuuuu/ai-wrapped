@@ -132,6 +132,22 @@ describe("mergeSnapshots", () => {
     expect(merged[0]?.sessions).toEqual(grown);
   });
 
+  test("accepts a new Snapshot after a DeepSeek log changes generation", () => {
+    const deepseek = { ...own, source: "deepseek" as const };
+    const before = toSnapshotSession({ ...deepseek, filePath: "/logs/s1/session.jsonl" });
+    const after = toSnapshotSession({ ...deepseek, filePath: "/logs/s1/session.v2.jsonl.zstd", messageCount: 3 });
+    const merged = mergeSnapshots([], [snapshot("laptop", [before])], { now });
+    expect(mergeSnapshots(merged, [snapshot("laptop", [after])], { now })[0]?.sessions).toEqual([after]);
+    expect(after.file).toBe("session.jsonl");
+  });
+
+  test("replaces a Snapshot that recorded two generations of one DeepSeek session", () => {
+    const before = session({ source: "deepseek", file: "session.v2.jsonl.zstd" });
+    const after = session({ source: "deepseek", file: "session.jsonl", messageCount: 3 });
+    const merged = mergeSnapshots([], [snapshot("laptop", [before, { ...before, file: "session.jsonl" }])], { now });
+    expect(mergeSnapshots(merged, [snapshot("laptop", [after])], { now })[0]?.sessions).toEqual([after]);
+  });
+
   test("other machines stay", () => {
     expect(mergeSnapshots(first, [snapshot("desktop", [session()])], { now }).map((entry) => entry.name)).toEqual(["laptop", "desktop"]);
   });
@@ -140,6 +156,7 @@ describe("mergeSnapshots", () => {
     const two = mergeSnapshots([], [snapshot("laptop", [session(), session({ id: "s2" })])], { now });
     const smaller = [snapshot("laptop", [session()])];
     expect(() => mergeSnapshots(two, smaller, { now })).toThrow('lacks 1 of the 2 sessions "laptop" has here');
+    expect(() => mergeSnapshots(two, smaller, { now })).toThrow("or were logs deleted there?");
     expect(mergeSnapshots(two, smaller, { now, replace: true })[0]?.sessions).toHaveLength(1);
   });
 
@@ -161,6 +178,8 @@ describe("mergeSnapshots", () => {
     const after = [wire(one), wire(two), wire(three), cursor(two)];
     expect(mergeSnapshots(before, [snapshot("laptop", after)], { now })[0]?.sessions).toEqual(after);
     expect(() => mergeSnapshots(before, [snapshot("laptop", [wire(one), cursor(two)])], { now })).toThrow("lacks 1 of the 3 sessions");
+    const copies = mergeSnapshots([], [snapshot("laptop", [wire(one), wire(one)])], { now });
+    expect(() => mergeSnapshots(copies, [snapshot("laptop", [wire(one)])], { now })).toThrow("lacks 1 of the 2 sessions");
   });
 
   test("refuses a file older than the merged one unless told to replace", () => {

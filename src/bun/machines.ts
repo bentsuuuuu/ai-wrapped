@@ -8,6 +8,7 @@ import { hostname } from "node:os";
 import { basename, join } from "node:path";
 import { SESSION_SOURCES, type TokenUsage } from "../shared/schema";
 import type { CountedSession } from "./aggregator";
+import { logName } from "./log-name";
 import type { Session } from "./session-schema";
 import { paths, readSessionCache } from "./store";
 
@@ -18,7 +19,7 @@ const MACHINES_PATH = join(paths.dataDir, "machines.json");
 /** What a Snapshot holds per session: the numbers, and what recognises a copied log. No paths. */
 export interface SnapshotSession extends CountedSession {
   id: string;
-  /** Name of the log file, without its folder. */
+  /** Log name used to match sessions across Snapshots. */
   file: string;
 }
 
@@ -49,7 +50,7 @@ interface MachinesFile {
 export const toSnapshotSession = (session: Session): SnapshotSession => ({
   // Some agents' ids are made of folder names (Codebuff): keep those unreadable.
   id: /[\\/]/.test(session.id) ? new Bun.CryptoHasher("sha256").update(session.id).digest("hex") : session.id,
-  file: basename(session.filePath),
+  file: logName(session.source, session.filePath),
   source: session.source,
   startTime: session.startTime,
   parsedAt: session.parsedAt,
@@ -65,7 +66,7 @@ export const toSnapshotSession = (session: Session): SnapshotSession => ({
 });
 
 const sessionKey = (session: SnapshotSession) =>
-  JSON.stringify([session.source, session.file, session.id, session.startTime]);
+  JSON.stringify([session.source, logName(session.source, session.file), session.id, session.startTime]);
 
 /**
  * All Machines' sessions, with a log that was copied between Machines counted
@@ -212,10 +213,17 @@ export const parseSnapshot = (json: string): Snapshot => {
  */
 const countLost = (before: SnapshotSession[], after: SnapshotSession[]): number => {
   const left = new Map<string, number>();
-  const key = (session: SnapshotSession) => JSON.stringify([session.source, session.file, session.id]);
+  const key = (session: SnapshotSession) => JSON.stringify([session.source, logName(session.source, session.file), session.id]);
   for (const session of after) left.set(key(session), (left.get(key(session)) ?? 0) + 1);
+  const seenDeepSeek = new Set<string>();
   let lost = 0;
   for (const session of before) {
+    // Older Snapshots could record the same DeepSeek session under several log generations.
+    if (session.source === "deepseek") {
+      const fullKey = sessionKey(session);
+      if (seenDeepSeek.has(fullKey)) continue;
+      seenDeepSeek.add(fullKey);
+    }
     const remaining = left.get(key(session)) ?? 0;
     if (remaining > 0) left.set(key(session), remaining - 1);
     else lost += 1;

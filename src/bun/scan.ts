@@ -5,6 +5,7 @@ import { combineMachines, machinesFileState, readMergedMachines, toSnapshotSessi
 import { normalizeSession } from "./normalizer";
 import { parseFile } from "./parsers";
 import type { RawParsedSession } from "./parsers/types";
+import type { Session } from "./session-schema";
 import {
   dailyStoreNeedsTimeZoneBackfill,
   readScanState,
@@ -35,6 +36,20 @@ const T3_STATE_KEY = "t3:usage-cache";
 const MACHINES_STATE_KEY = "machines:file";
 type Candidate = Awaited<ReturnType<typeof discoverAll>>[number];
 
+const sessionKey = ({ source, filePath, id, startTime }: Session) => {
+  const log = fileKey(source, filePath);
+  // Cursor can use the file's modification time as its start time.
+  if (source === "cursor") return JSON.stringify([log, id]);
+  // Codebuff includes the project folder in the id. It can be renamed.
+  if (source === "codebuff") return JSON.stringify([log, id.split("/").at(-1), startTime]);
+  // Kimi forks copy the first turns. Their paths below the project hash differ.
+  if (source === "kimi") {
+    const sessionPath = filePath.replaceAll("\\", "/").split(/\/\.kimi(?:-code)?\/sessions\/[^/]+\//).at(-1);
+    return JSON.stringify([log, id, startTime, sessionPath]);
+  }
+  return JSON.stringify([log, id, startTime]);
+};
+
 /** Message ids that carry usage in a parsed Claude file. */
 const usageIds = (parsed: RawParsedSession[]): string[] => {
   const ids = new Set<string>();
@@ -46,17 +61,19 @@ const usageIds = (parsed: RawParsedSession[]): string[] => {
 };
 
 /**
- * Forked and resumed Claude Code sessions copy earlier messages, usage
- * included, into a new file. Each message id counts once, in the first file
- * (by path) that has it; the copies carry the same timestamps, so daily
- * totals come out the same whichever file counts it.
+ * Gone Claude logs keep the usage they counted because they cannot be re-read.
+ * For each remaining message id, the first live path that has it counts it.
  */
-const ownerIndex = (entries: Record<string, CacheEntry>) => {
+const ownerIndex = (entries: Record<string, CacheEntry>, livePaths: Set<string>) => {
   const owner = new Map<string, string>();
   for (const [path, entry] of Object.entries(entries)) {
-    for (const id of entry.ids ?? []) {
+    if (!entry.ids) continue;
+    const live = livePaths.has(path);
+    const skipped = live ? undefined : new Set(entry.skipped);
+    for (const id of entry.ids) {
+      if (skipped?.has(id)) continue;
       const current = owner.get(id);
-      if (current === undefined || path < current) owner.set(id, path);
+      if (current === undefined || (livePaths.has(current) && (!live || path < current))) owner.set(id, path);
     }
   }
   return owner;
@@ -99,6 +116,7 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
   const shouldFullScan =
     !cache || Boolean(options.fullScan) || (await dailyStoreNeedsTimeZoneBackfill(aggregationTimeZone));
   const candidates = await discoverAll(options.sources);
+  const livePaths = new Set(candidates.map((candidate) => candidate.path));
   const scanState = await readScanState();
   // Sessions from files that no longer exist stay: agents delete old logs.
   const entries: Record<string, CacheEntry> = cache?.files ?? {};
@@ -113,7 +131,7 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
   let scanned = 0;
   let errors = 0;
   // First guess at which copy counts, from what the last scan saw.
-  const previousOwner = ownerIndex(entries);
+  const previousOwner = ownerIndex(entries, livePaths);
 
   for (const candidate of changed) {
     const entry = await parseEntry(candidate, (ids) => skippedFor(candidate.path, ids, previousOwner));
@@ -132,36 +150,34 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
     scanned += 1;
   }
 
-  // Re-read files whose copied messages now belong to another file (or back).
-  let reassigned = 0;
-  if (changed.length > 0) {
-    const owner = ownerIndex(entries);
-    const byPath = new Map(candidates.map((candidate) => [candidate.path, candidate]));
-    for (const [path, entry] of Object.entries(entries)) {
-      if (!entry.ids) continue;
-      const expected = skippedFor(path, entry.ids, owner);
-      if (expected.join("\n") === (entry.skipped ?? []).join("\n")) continue;
-      const candidate = byPath.get(path);
-      if (!candidate) continue;
-      const next = await parseEntry(candidate, () => expected);
-      if (next) {
-        entries[path] = next;
-        reassigned += 1;
-      }
-    }
+  // Keep sessions from deleted logs unless a discoverable log has the same session.
+  const liveSessions = new Set<string>();
+  for (const path of livePaths) {
+    for (const session of entries[path]?.sessions ?? []) liveSessions.add(sessionKey(session));
   }
-
-  // A file that moved (Codex archives old rollouts) is the same file: keep
-  // the copy we can still read.
-  const liveKeys = new Set(candidates.map((candidate) => fileKey(candidate.source, candidate.path)));
-  const livePaths = new Set(candidates.map((candidate) => candidate.path));
   let moved = 0;
   for (const [path, entry] of Object.entries(entries)) {
     if (path.startsWith(T3_KEY_PREFIX) || livePaths.has(path)) continue;
-    const source = entry.sessions[0]?.source;
-    if (source && liveKeys.has(fileKey(source, path))) {
-      delete entries[path];
-      moved += 1;
+    const sessions = entry.sessions.filter((session) => !liveSessions.has(sessionKey(session)));
+    if (sessions.length === entry.sessions.length) continue;
+    if (sessions.length > 0) entry.sessions = sessions;
+    else delete entries[path];
+    moved += 1;
+  }
+
+  // Recheck ownership even on unchanged scans to repair older cached totals.
+  const owner = changed.length > 0 || moved > 0 ? ownerIndex(entries, livePaths) : previousOwner;
+  let reassigned = 0;
+  for (const candidate of candidates) {
+    const { path } = candidate;
+    const entry = entries[path];
+    if (!entry?.ids) continue;
+    const expected = skippedFor(path, entry.ids, owner);
+    if (expected.join("\n") === (entry.skipped ?? []).join("\n")) continue;
+    const next = await parseEntry(candidate, () => expected);
+    if (next) {
+      entries[path] = next;
+      reassigned += 1;
     }
   }
 
