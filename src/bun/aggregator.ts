@@ -10,6 +10,23 @@ import {
 
 const DEFAULT_TIME_ZONE = "UTC";
 
+/** The part of a session the daily totals are made of. */
+export type CountedSession = Pick<
+  Session,
+  | "source"
+  | "startTime"
+  | "parsedAt"
+  | "durationMs"
+  | "model"
+  | "repoName"
+  | "messageCount"
+  | "toolCallCount"
+  | "totalTokens"
+  | "totalCostUsd"
+  | "modelUsage"
+  | "prompts"
+>;
+
 const addStats = (target: DayStats, source: DayStats): void => {
   target.sessions += source.sessions;
   target.messages += source.messages;
@@ -23,7 +40,7 @@ const addStats = (target: DayStats, source: DayStats): void => {
   target.durationMs += source.durationMs;
 };
 
-const parseSessionTimestamp = (session: Session): Date | null => {
+const parseSessionTimestamp = (session: CountedSession): Date | null => {
   const timestamp = session.startTime ?? session.parsedAt;
   if (typeof timestamp !== "string" || timestamp.length < 10) {
     return null;
@@ -78,7 +95,7 @@ const formatHourKey = (date: Date, formatter: Intl.DateTimeFormat): string | nul
   return String(hourNum).padStart(2, "0");
 };
 
-const toDayKey = (session: Session, dateFormatter: Intl.DateTimeFormat): string => {
+const toDayKey = (session: CountedSession, dateFormatter: Intl.DateTimeFormat): string => {
   const parsed = parseSessionTimestamp(session);
   if (parsed) {
     return formatDateKey(parsed, dateFormatter);
@@ -92,14 +109,14 @@ const toDayKey = (session: Session, dateFormatter: Intl.DateTimeFormat): string 
   return formatDateKey(new Date(), dateFormatter);
 };
 
-const toHourKey = (session: Session, hourFormatter: Intl.DateTimeFormat): string | null => {
+const toHourKey = (session: CountedSession, hourFormatter: Intl.DateTimeFormat): string | null => {
   const parsed = parseSessionTimestamp(session);
   if (!parsed) return null;
 
   return formatHourKey(parsed, hourFormatter);
 };
 
-const toSessionStats = (session: Session): DayStats => ({
+const toSessionStats = (session: CountedSession): DayStats => ({
   sessions: 1,
   messages: session.messageCount,
   toolCalls: session.toolCallCount,
@@ -194,7 +211,7 @@ export const resolveAggregationTimeZone = (timeZone?: string): string =>
   resolveFormatterTimeZone(timeZone);
 
 export const aggregateSessionsByDate = (
-  sessions: Session[],
+  sessions: CountedSession[],
   options: AggregateSessionsOptions = {},
 ): DailyStore => {
   const timeZone = resolveFormatterTimeZone(options.timeZone);
