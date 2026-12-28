@@ -33,3 +33,17 @@ _Avoid_: override, custom color
 **Contrast gate**:
 The minimum contrast between text and what sits under it that every Theme other than Classic must reach, in each Variant and Story Palette.
 _Avoid_: accessibility check, a11y test
+
+### Several machines
+
+**Machine**:
+One computer that holds logs of coding agents.
+_Avoid_: device, host, node
+
+**Snapshot**:
+A file with every session recorded from one Machine's own logs, as known when it was exported. Sessions merged from other Machines are not in it.
+_Avoid_: backup, dump, export file
+
+**Merge**:
+Adding another Machine's Snapshot to this Machine, so that every number here covers both.
+_Avoid_: import (the `/import` page, which takes a summary an assistant wrote), sync

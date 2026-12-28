@@ -1,6 +1,7 @@
 import type { SessionSource } from "../shared/schema";
 import { aggregateSessionsByDate, resolveAggregationTimeZone } from "./aggregator";
 import { discoverAll } from "./discovery";
+import { combineMachines, machinesFileState, readMergedMachines, toSnapshotSession } from "./machines";
 import { normalizeSession } from "./normalizer";
 import { parseFile } from "./parsers";
 import type { RawParsedSession } from "./parsers/types";
@@ -31,6 +32,7 @@ export interface ScanResult {
 
 type CacheEntry = SessionCacheEntry;
 const T3_STATE_KEY = "t3:usage-cache";
+const MACHINES_STATE_KEY = "machines:file";
 type Candidate = Awaited<ReturnType<typeof discoverAll>>[number];
 
 /** Message ids that carry usage in a parsed Claude file. */
@@ -87,6 +89,10 @@ const parseEntry = async (candidate: Candidate, skip: (ids: string[]) => string[
 };
 
 export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> => {
+  // First: a damaged file stops the scan before it writes anything. The state
+  // before the content, so a merge in between shows up in the next scan.
+  const machines = await machinesFileState();
+  const merged = await readMergedMachines();
   await prefetchPricing();
   const aggregationTimeZone = resolveAggregationTimeZone(options.timeZone);
   const cache = await readSessionCache();
@@ -165,27 +171,35 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
   const t3Changed = t3
     ? !t3State || t3State.mtimeMs !== t3.mtimeMs || t3State.fileSize !== t3.size
     : Object.keys(entries).some((path) => path.startsWith(T3_KEY_PREFIX));
-  const rebuild = shouldFullScan || changed.length > 0 || reassigned > 0 || moved > 0 || t3Changed;
+  // Another Machine was merged or removed since the last scan.
+  const machinesState = scanState[MACHINES_STATE_KEY];
+  const machinesChanged = machinesState?.mtimeMs !== machines?.mtimeMs || machinesState?.fileSize !== machines?.size;
+  if (machines) {
+    scanState[MACHINES_STATE_KEY] = { source: "claude", fileSize: machines.size, mtimeMs: machines.mtimeMs, parsedAt: new Date().toISOString() };
+  } else delete scanState[MACHINES_STATE_KEY];
+
+  const rebuild = shouldFullScan || changed.length > 0 || reassigned > 0 || moved > 0 || t3Changed || machinesChanged;
   if (rebuild) {
     for (const path of Object.keys(entries)) if (path.startsWith(T3_KEY_PREFIX)) delete entries[path];
     if (t3) Object.assign(entries, await readT3History(t3, entries, livePaths));
     if (t3) {
       scanState[T3_STATE_KEY] = { source: "claude", fileSize: t3.size, mtimeMs: t3.mtimeMs, parsedAt: new Date().toISOString() };
     } else delete scanState[T3_STATE_KEY];
-  }
 
-  await writeScanState(scanState);
-
-  if (rebuild) {
     await writeSessionCache(entries);
     await writeDailyStore(
       aggregateSessionsByDate(
-        Object.values(entries).flatMap((entry) => entry.sessions),
+        combineMachines([
+          Object.values(entries).flatMap((entry) => entry.sessions).map(toSnapshotSession),
+          ...merged.map((machine) => machine.sessions),
+        ]),
         { timeZone: aggregationTimeZone },
       ),
     );
     await writeAggregationMeta(aggregationTimeZone);
   }
+  // Last: a scan that fails before the totals are written must look unfinished to the next one.
+  await writeScanState(scanState);
 
   return {
     scanned,

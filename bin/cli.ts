@@ -113,6 +113,56 @@ async function runHeadless(command: string): Promise<boolean> {
     return true;
   }
 
+  if (command === "export") {
+    const args = process.argv.slice(3);
+    const extra = args.find((arg, index) => !arg.startsWith("-") && args[index - 1] !== "--name" && args[index - 1] !== "--out");
+    if (extra !== undefined) throw new Error("Use --name <name> to name this machine, or --out <file> for the output file.");
+    const { createSnapshot, machineName, snapshotFileName } = await import("../src/bun/machines");
+    const name = flag("name");
+    if (name !== undefined) machineName(name);
+    if (!has("no-scan")) await (await import("../src/bun/scan")).runScan();
+    const snapshot = await createSnapshot(name);
+    const out = flag("out") || snapshotFileName(snapshot.machine);
+    await Bun.write(out, JSON.stringify(snapshot));
+    console.log(out);
+    console.error(`  ${snapshot.sessions.length} sessions of "${snapshot.machine}". The file has log file names and the name of the folder each session ran in, but no prompts or paths.`);
+    console.error("  Copy it to your main machine, then run there: ai-wrapped merge <file>");
+    return true;
+  }
+
+  if (command === "merge") {
+    const files = process.argv.slice(3).filter((arg) => !arg.startsWith("--"));
+    if (files.length === 0) throw new Error("Name the files to merge: ai-wrapped merge <file...>");
+    const { mergeFiles } = await import("../src/bun/machines");
+    const snapshots = await mergeFiles(files, { replace: has("replace") });
+    await (await import("../src/bun/scan")).runScan();
+    for (const { machine, sessions } of snapshots) console.log(`  Merged ${sessions.length} sessions of "${machine}".`);
+    console.log("  Every command here now counts them. If your wrapped is open, start it again to see them.");
+    return true;
+  }
+
+  if (command === "machines") {
+    const [sub, name, extra] = process.argv.slice(3);
+    if (sub !== undefined && (sub !== "remove" || !name || extra !== undefined)) {
+      throw new Error("Use ai-wrapped machines or ai-wrapped machines remove <name>.");
+    }
+    const { readMergedMachines, removeMachine } = await import("../src/bun/machines");
+    if (name) {
+      await removeMachine(name);
+      await (await import("../src/bun/scan")).runScan();
+      console.log(`  Removed "${name}".`);
+      return true;
+    }
+    const { isoDay } = await import("../src/shared/buildPayload");
+    const machines = await readMergedMachines();
+    if (machines.length === 0) console.log("  No other machines are merged here.");
+    for (const { name, sessions, mergedAt } of machines) {
+      const days = sessions.map((session) => isoDay(new Date(session.startTime ?? session.parsedAt))).sort();
+      console.log(`  ${name}: ${sessions.length} sessions, ${days[0] ?? "-"} to ${days.at(-1) ?? "-"}, merged ${isoDay(new Date(mergedAt))}`);
+    }
+    return true;
+  }
+
   if (command === "skill") {
     const sub = process.argv[3];
     const skillFile = join(SKILL_DIR, "SKILL.md");
@@ -140,16 +190,15 @@ async function runHeadless(command: string): Promise<boolean> {
 
 async function main() {
   const command = process.argv[2];
-  if (command && !command.startsWith("-")) {
-    if (await runHeadless(command)) return;
-    throw new Error(`Unknown command "${command}". Run ai-wrapped --help.`);
+  const isCommand = command && !command.startsWith("-");
+  const showHelp = process.argv.includes("--help") || process.argv.includes("-h");
+  if (showHelp || !isCommand) {
+    console.log("");
+    console.log("  \x1b[1mAI Wrapped\x1b[0m");
+    console.log("  Your year in AI\n");
   }
 
-  console.log("");
-  console.log("  \x1b[1mAI Wrapped\x1b[0m");
-  console.log("  Your year in AI\n");
-
-  if (process.argv.includes("--help") || process.argv.includes("-h")) {
+  if (showHelp) {
     const { THEME_IDS } = await import("../src/shared/themes");
     console.log("  Usage: ai-wrapped [command] [options]\n");
     console.log("  Commands:");
@@ -165,6 +214,11 @@ async function main() {
     console.log("    prompts --consent [--range R] [--limit 300] [--max-chars 500]");
     console.log("                           Print your typed prompts (JSON lines) for your agent's portrait; only with your OK");
     console.log("                           Publish a share link, optionally with your agent's notes");
+    console.log("    export [--name N] [--out file]");
+    console.log("                           Write this machine's sessions to a file, to merge on your main machine");
+    console.log("    merge <file...> [--replace]");
+    console.log("                           Count other machines' exported sessions here too");
+    console.log("    machines [remove N]    List the merged machines, or remove one");
     console.log("    skill [install]        Print or install the agent skill (SKILL.md)");
     console.log("  Common: --no-scan (use cached stats), --show-repos (show repository names; hidden by default), --no-repos (leave repositories out),");
     console.log("          --cloud file (add usage from chat apps or APIs as totals; see ai-wrapped.com/agents.md)");
@@ -177,12 +231,20 @@ async function main() {
     return;
   }
 
+  if (isCommand) {
+    if (await runHeadless(command)) return;
+    throw new Error(`Unknown command "${command}". Run ai-wrapped --help.`);
+  }
+
   if (process.argv.includes("--version") || process.argv.includes("-v")) {
     console.log(`  v${await getPackageVersion()}`);
     return;
   }
 
   if (process.argv.includes("--uninstall")) {
+    const { readMergedMachines } = await import("../src/bun/machines");
+    const merged = await readMergedMachines().catch(() => []);
+    if (merged.length > 0) console.log(`  This also removes the sessions merged from: ${merged.map((machine) => machine.name).join(", ")}`);
     console.log("  Removing ~/.ai-wrapped...");
     const { rm } = await import("node:fs/promises");
     await rm(join(HOME, ".ai-wrapped"), { recursive: true, force: true });

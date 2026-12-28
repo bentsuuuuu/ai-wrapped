@@ -5,6 +5,7 @@ import { SESSION_SOURCES } from "../shared/schema";
 import {
   buildSharePayload,
   codingStatus,
+  isoDay,
   isWrappedRange,
   modelKeys,
   resolveDateRange,
@@ -16,7 +17,7 @@ import { getDailyTimelineFromStore, getDashboardSummaryFromStore } from "./queri
 import { runScan } from "./scan";
 import { createShareLink, SHARE_ORIGIN } from "./share";
 import { findLogGaps } from "./coverage";
-import { dailyStoreMissingActiveDimension, dailyStoreMissingHourDimension, dailyStoreMissingRepoDimension, readDailyStore } from "./store";
+import { dailyStoreMissingActiveDimension, dailyStoreMissingHourDimension, dailyStoreMissingRepoDimension, readSessionCache } from "./store";
 
 export const parseRange = (value: string | undefined): WrappedRange => {
   if (!value) return `year:${new Date().getFullYear()}`;
@@ -29,12 +30,15 @@ export const parseRange = (value: string | undefined): WrappedRange => {
 
 export const loadPayload = async (range: WrappedRange, options: { scan?: boolean } = {}): Promise<SharePayload> => {
   const payload = await buildPayloadFromStore(range, options);
-  const daily = await readDailyStore();
-  const claudeFrom =
-    Object.keys(daily)
-      .filter((day) => (daily[day]?.bySource.claude?.sessions ?? 0) > 0)
-      .sort()[0] ?? null;
-  const gaps = await findLogGaps(payload, new Date(), claudeFrom);
+  // Only this Machine's own logs: older sessions merged from another one don't fill its gap.
+  const cache = await readSessionCache();
+  const claudeDays = Object.values(cache?.files ?? {})
+    .flatMap((entry) => entry.sessions)
+    .filter((session) => session.source === "claude")
+    .map((session) => isoDay(new Date(session.startTime ?? session.parsedAt)))
+    .sort();
+  if (!claudeDays.some((day) => day >= payload.dateFrom && day <= payload.dateTo)) return payload;
+  const gaps = await findLogGaps(payload, new Date(), claudeDays[0]);
   return gaps.length > 0 ? { ...payload, gaps } : payload;
 };
 
