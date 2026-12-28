@@ -114,6 +114,9 @@ async function runHeadless(command: string): Promise<boolean> {
   }
 
   if (command === "export") {
+    const args = process.argv.slice(3);
+    const extra = args.find((arg, index) => !arg.startsWith("-") && args[index - 1] !== "--name" && args[index - 1] !== "--out");
+    if (extra !== undefined) throw new Error("Use --name <name> to name this machine, or --out <file> for the output file.");
     const { createSnapshot, machineName, snapshotFileName } = await import("../src/bun/machines");
     const name = flag("name");
     if (name !== undefined) machineName(name);
@@ -139,10 +142,12 @@ async function runHeadless(command: string): Promise<boolean> {
   }
 
   if (command === "machines") {
+    const [sub, name, extra] = process.argv.slice(3);
+    if (sub !== undefined && (sub !== "remove" || !name || extra !== undefined)) {
+      throw new Error("Use ai-wrapped machines or ai-wrapped machines remove <name>.");
+    }
     const { readMergedMachines, removeMachine } = await import("../src/bun/machines");
-    if (process.argv[3] === "remove") {
-      const name = process.argv[4];
-      if (!name) throw new Error("Name the machine to remove: ai-wrapped machines remove <name>");
+    if (name) {
       await removeMachine(name);
       await (await import("../src/bun/scan")).runScan();
       console.log(`  Removed "${name}".`);
@@ -185,16 +190,15 @@ async function runHeadless(command: string): Promise<boolean> {
 
 async function main() {
   const command = process.argv[2];
-  if (command && !command.startsWith("-")) {
-    if (await runHeadless(command)) return;
-    throw new Error(`Unknown command "${command}". Run ai-wrapped --help.`);
+  const isCommand = command && !command.startsWith("-");
+  const showHelp = process.argv.includes("--help") || process.argv.includes("-h");
+  if (showHelp || !isCommand) {
+    console.log("");
+    console.log("  \x1b[1mAI Wrapped\x1b[0m");
+    console.log("  Your year in AI\n");
   }
 
-  console.log("");
-  console.log("  \x1b[1mAI Wrapped\x1b[0m");
-  console.log("  Your year in AI\n");
-
-  if (process.argv.includes("--help") || process.argv.includes("-h")) {
+  if (showHelp) {
     const { THEME_IDS } = await import("../src/shared/themes");
     console.log("  Usage: ai-wrapped [command] [options]\n");
     console.log("  Commands:");
@@ -225,6 +229,11 @@ async function main() {
     console.log("    --uninstall     Remove saved stats and settings (~/.ai-wrapped)");
     console.log("    --help, -h      Show this help");
     return;
+  }
+
+  if (isCommand) {
+    if (await runHeadless(command)) return;
+    throw new Error(`Unknown command "${command}". Run ai-wrapped --help.`);
   }
 
   if (process.argv.includes("--version") || process.argv.includes("-v")) {

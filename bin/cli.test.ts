@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Snapshot } from "../src/bun/machines";
+import type { DailyStore } from "../src/bun/store";
 import { decodeShareData } from "../src/shared/shareData";
 
 // The real CLI with an empty home folder. `share` can only reach the stub below.
@@ -26,6 +28,7 @@ afterAll(async () => {
 const cli = (...args: string[]) => cliIn(home, ...args);
 const cliIn = async (home: string, ...args: string[]) => {
   const child = Bun.spawn([process.execPath, join(import.meta.dir, "cli.ts"), ...args], {
+    cwd: home,
     env: { PATH: Bun.env.PATH, HOME: home, USERPROFILE: home, AI_WRAPPED_SHARE_ORIGIN: stub.url.origin },
     stdin: "ignore",
     stdout: "pipe",
@@ -138,7 +141,7 @@ test("share --dry-run prints a chosen theme, and nothing new for Classic", async
 
 /* ---------------- several machines ---------------- */
 
-const machineHome = (id: string, messages: string[], daysAgo = 0) => {
+const machineHome = (id: string, messages: string[], daysAgo = 0, models: string[] = []) => {
   const dir = mkdtempSync(join(tmpdir(), "aiw-machine-"));
   const project = join(dir, ".claude", "projects", "-work-app");
   mkdirSync(project, { recursive: true });
@@ -146,13 +149,13 @@ const machineHome = (id: string, messages: string[], daysAgo = 0) => {
   writeFileSync(
     join(project, `${id}.jsonl`),
     messages
-      .map((message) =>
+      .map((message, index) =>
         JSON.stringify({
           type: "assistant",
           uuid: message,
           sessionId: id,
           timestamp: at,
-          message: { id: message, role: "assistant", model: "claude-sonnet-4-5", content: [{ type: "text" }], usage: { input_tokens: 100, output_tokens: 1 } },
+          message: { id: message, role: "assistant", model: models[index] ?? "claude-sonnet-4-5", content: [{ type: "text" }], usage: { input_tokens: 100, output_tokens: 1 } },
         }),
       )
       .join("\n") + "\n",
@@ -169,15 +172,21 @@ test("export on one machine, merge on another, merge again, then remove", async 
     const exported = await cliIn(laptop, "export", "--name", "laptop", "--out", file);
     expect(exported).toMatchObject({ code: 0, out: `${file}\n` });
 
+    const own = join(main, "own.json");
+    expect(await cliIn(main, "export", "--name", "main", "--out", own)).toMatchObject({ code: 0 });
+    expect(await cliIn(main, "export", "--out", own)).toMatchObject({ code: 0 });
+    expect((await Bun.file(own).json()).machine).toBe("main");
+
     expect(await cliIn(main, "merge", file)).toMatchObject({ code: 0 });
     expect(await sessionsIn(main)).toBe(2);
     expect(await cliIn(main, "merge", file)).toMatchObject({ code: 0 });
     expect(await sessionsIn(main)).toBe(2);
 
-    // This machine's own Snapshot has only its own sessions.
-    const own = join(main, "own.json");
-    await cliIn(main, "export", "--name", "main", "--out", own);
-    expect((await Bun.file(own).json()).sessions).toHaveLength(1);
+    // This machine's own Snapshot keeps its name and has only its own sessions.
+    expect(await cliIn(main, "export", "--out", own)).toMatchObject({ code: 0 });
+    const snapshot = await Bun.file(own).json();
+    expect(snapshot.machine).toBe("main");
+    expect(snapshot.sessions).toHaveLength(1);
 
     expect((await cliIn(main, "machines")).out).toContain("laptop: 1 sessions");
     expect((await cliIn(main, "machines", "remove", "desktop")).err).toContain('Merged here: "laptop"');
@@ -185,6 +194,60 @@ test("export on one machine, merge on another, merge again, then remove", async 
     expect(await sessionsIn(main)).toBe(1);
   } finally {
     for (const dir of [main, laptop]) rmSync(dir, { recursive: true, force: true });
+  }
+}, 60_000);
+
+test("export shortens model paths and leaves the local daily model names intact", async () => {
+  const models = [
+    "/models/unix.gguf", "\\models\\root.gguf", "~/models/home.gguf", "~\\models\\home-win.gguf",
+    "C:\\models\\windows.gguf", "C:/models/drive.gguf", "file:///models/url.gguf", "anthropic/claude-sonnet-4-5",
+  ];
+  const home = machineHome("local", models.map((_, index) => `m${index}`), 0, models);
+  try {
+    const out = join(home, "out.json");
+    expect(await cliIn(home, "export", "--out", out)).toMatchObject({ code: 0 });
+    const daily: DailyStore = await Bun.file(join(home, ".ai-wrapped", "daily.json")).json();
+    expect(Object.values(daily).flatMap((day) => Object.keys(day.byModel)).sort()).toEqual([...models].sort());
+
+    const snapshot: Snapshot = await Bun.file(out).json();
+    expect(snapshot.sessions[0]?.model).toBe("unix.gguf");
+    expect(snapshot.sessions[0]?.modelUsage.map((usage) => usage.model).sort()).toEqual([
+      "anthropic/claude-sonnet-4-5", "drive.gguf", "home-win.gguf", "home.gguf",
+      "root.gguf", "unix.gguf", "url.gguf", "windows.gguf",
+    ]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}, 60_000);
+
+for (const args of [["rm", "x"], ["remove", "x", "extra"]]) {
+  test(`machines rejects ${args.join(" ")}`, async () => {
+    const result = await cli("machines", ...args);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("ai-wrapped machines or ai-wrapped machines remove <name>");
+  });
+}
+
+test("export rejects a bare machine name and points to --name", async () => {
+  const home = machineHome("main", ["m1"]);
+  try {
+    const result = await cliIn(home, "export", "laptop");
+    expect(result.code).toBe(1);
+    expect(result.err).toContain("--name");
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}, 60_000);
+
+test.each(["--help", "-h"])("export %s shows help without writing a Snapshot", async (help) => {
+  const home = machineHome("main", ["m1"]);
+  try {
+    const result = await cliIn(home, "export", help);
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("Usage: ai-wrapped");
+    expect(readdirSync(home)).toEqual([".claude"]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
   }
 }, 60_000);
 

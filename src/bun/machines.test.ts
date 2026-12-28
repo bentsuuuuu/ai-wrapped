@@ -67,6 +67,18 @@ describe("combineMachines", () => {
     expect(combineMachines([[a], [b]])).toHaveLength(2);
   });
 
+  test("keeps Kimi sessions of two machines with different start times", () => {
+    const first = session({ source: "kimi", file: "wire.jsonl", id: "wire" });
+    const second = { ...first, startTime: "2026-02-22T10:00:00.000Z" };
+    expect(combineMachines([[first], [second]])).toEqual([first, second]);
+  });
+
+  test("keeps the first machine's copy when message counts are equal", () => {
+    const first = session({ repoName: "main" });
+    const second = session({ repoName: "laptop" });
+    expect(combineMachines([[first], [second]])).toEqual([first]);
+  });
+
   test("never drops sessions of one machine against each other", () => {
     const wire = session({ source: "kimi", file: "wire.jsonl", id: "wire" });
     expect(combineMachines([[wire, wire]])).toHaveLength(2);
@@ -92,6 +104,21 @@ describe("parseSnapshot", () => {
     expect(read({ ...good, version: 2 })).toThrow("another version");
     expect(read({ ...good, sessions: [session(), { ...session(), messageCount: -1 }] })).toThrow("session 2 can't be read");
     expect(read({ ...good, sessions: [{ ...session(), source: "someday" }] })).toThrow('unknown agent "someday"');
+  });
+
+  test("escapes control characters in an unknown agent", () => {
+    const value = { ...snapshot("laptop", []), sessions: [{ ...session(), source: "\x1b[31m\u009b0m" }] };
+    expect(() => parseSnapshot(JSON.stringify(value))).toThrow('unknown agent "\\u001b[31m\\u009b0m"');
+  });
+
+  test("keeps negative tokens and costs in a Snapshot", () => {
+    const tokens = { ...EMPTY_TOKEN_USAGE, inputTokens: -10 };
+    const value = snapshot("laptop", [session({
+      totalTokens: tokens,
+      totalCostUsd: -0.5,
+      modelUsage: own.modelUsage.map((usage) => ({ ...usage, tokens, costUsd: -0.5 })),
+    })]);
+    expect(parseSnapshot(JSON.stringify(value))).toEqual(value);
   });
 });
 
@@ -140,6 +167,11 @@ describe("mergeSnapshots", () => {
     const older = [{ ...snapshot("laptop", [session()]), exportedAt: "2026-02-28T00:00:00.000Z" }];
     expect(() => mergeSnapshots(first, older, { now })).toThrow('exported before the one merged here');
     expect(mergeSnapshots(first, older, { now, replace: true })[0]?.exportedAt).toBe("2026-02-28T00:00:00.000Z");
+  });
+
+  test("reports an older Snapshot before its missing sessions", () => {
+    const older = [{ ...snapshot("laptop", []), exportedAt: "2026-02-28T00:00:00.000Z" }];
+    expect(() => mergeSnapshots(first, older, { now })).toThrow("exported before the one merged here");
   });
 
   test("refuses two files of one machine", () => {

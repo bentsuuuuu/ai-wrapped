@@ -109,20 +109,25 @@ const time = (value: unknown): string => {
   if (Number.isNaN(Date.parse(at))) throw new Error("not a time");
   return at;
 };
-const count = (value: unknown): number => {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) throw new Error("not a count");
+const finiteNumber = (value: unknown): number => {
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("not a number");
   return value;
+};
+const count = (value: unknown): number => {
+  const number = finiteNumber(value);
+  if (number < 0) throw new Error("not a count");
+  return number;
 };
 const orNull = <T>(value: unknown, read: (value: unknown) => T): T | null => (value === null ? null : read(value));
 
 const readTokens = (value: unknown): TokenUsage => {
   const tokens = record(value);
   return {
-    inputTokens: count(tokens.inputTokens),
-    outputTokens: count(tokens.outputTokens),
-    cacheReadTokens: count(tokens.cacheReadTokens),
-    cacheWriteTokens: count(tokens.cacheWriteTokens),
-    reasoningTokens: count(tokens.reasoningTokens),
+    inputTokens: finiteNumber(tokens.inputTokens),
+    outputTokens: finiteNumber(tokens.outputTokens),
+    cacheReadTokens: finiteNumber(tokens.cacheReadTokens),
+    cacheWriteTokens: finiteNumber(tokens.cacheWriteTokens),
+    reasoningTokens: finiteNumber(tokens.reasoningTokens),
   };
 };
 
@@ -130,7 +135,11 @@ const readSession = (value: unknown): SnapshotSession => {
   const session = record(value);
   const agent = text(session.source);
   const source = SESSION_SOURCES.find((known) => known === agent);
-  if (!source) throw new Error(`unknown agent "${agent}"`);
+  if (!source) {
+    // JSON.stringify leaves DEL and C1 controls literal.
+    const quoted = JSON.stringify(agent).replace(/[\u007f-\u009f]/g, (char) => `\\u00${char.charCodeAt(0).toString(16)}`);
+    throw new Error(`unknown agent ${quoted}`);
+  }
   const prompts = session.prompts === undefined ? null : record(session.prompts);
   return {
     id: text(session.id),
@@ -144,7 +153,7 @@ const readSession = (value: unknown): SnapshotSession => {
     messageCount: count(session.messageCount),
     toolCallCount: count(session.toolCallCount),
     totalTokens: readTokens(session.totalTokens),
-    totalCostUsd: orNull(session.totalCostUsd, count),
+    totalCostUsd: orNull(session.totalCostUsd, finiteNumber),
     modelUsage: list(session.modelUsage).map((item) => {
       const usage = record(item);
       return {
@@ -152,7 +161,7 @@ const readSession = (value: unknown): SnapshotSession => {
         messageCount: count(usage.messageCount),
         toolCallCount: count(usage.toolCallCount),
         tokens: readTokens(usage.tokens),
-        costUsd: count(usage.costUsd),
+        costUsd: finiteNumber(usage.costUsd),
       };
     }),
     ...(prompts
@@ -227,6 +236,9 @@ export const mergeSnapshots = (
   for (const { machine, exportedAt, sessions } of options.replace ? [] : snapshots) {
     const old = current.find((entry) => entry.name === machine);
     if (!old) continue;
+    if (Date.parse(exportedAt) < Date.parse(old.exportedAt)) {
+      throw new Error(`The file from "${machine}" was exported before the one merged here. To go back to it, merge with --replace.`);
+    }
     const lost = countLost(old.sessions, sessions);
     if (lost > 0) {
       throw new Error(
@@ -234,9 +246,6 @@ export const mergeSnapshots = (
           "Is it another machine with the same name, was it set up again, or were logs deleted there? " +
           "To keep both, export again with another --name. To drop the old sessions, merge with --replace.",
       );
-    }
-    if (Date.parse(exportedAt) < Date.parse(old.exportedAt)) {
-      throw new Error(`The file from "${machine}" was exported before the one merged here. To go back to it, merge with --replace.`);
     }
   }
 
@@ -286,6 +295,11 @@ export const machinesFileState = async (): Promise<{ mtimeMs: number; size: numb
 
 /* ---------------- commands ---------------- */
 
+const exportedModel = (model: string): string =>
+  /^(?:[\\/]|~[\\/]|[a-z]:[\\/]|file:)/i.test(model)
+    ? basename(model.replace(/^file:/i, "").replaceAll("\\", "/"))
+    : model;
+
 /** This Machine's Snapshot, from the sessions of its last scan. */
 export const createSnapshot = async (name?: string): Promise<Snapshot> => {
   const cache = await readSessionCache();
@@ -294,7 +308,17 @@ export const createSnapshot = async (name?: string): Promise<Snapshot> => {
   const data = await readMachinesFile();
   const machine = machineName(name ?? data.name ?? hostname().replace(/\.local$/, ""));
   if (machine !== data.name) await writeMachinesFile({ ...data, name: machine });
-  return { kind: KIND, version: VERSION, machine, exportedAt: new Date().toISOString(), sessions: sessions.map(toSnapshotSession) };
+  return {
+    kind: KIND,
+    version: VERSION,
+    machine,
+    exportedAt: new Date().toISOString(),
+    sessions: sessions.map((session) => ({
+      ...toSnapshotSession(session),
+      model: session.model === null ? null : exportedModel(session.model),
+      modelUsage: session.modelUsage.map((usage) => ({ ...usage, model: exportedModel(usage.model) })),
+    })),
+  };
 };
 
 export const snapshotFileName = (machine: string): string =>

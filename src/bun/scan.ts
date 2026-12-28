@@ -185,9 +185,7 @@ export const runScan = async (options: ScanOptions = {}): Promise<ScanResult> =>
     if (t3) {
       scanState[T3_STATE_KEY] = { source: "claude", fileSize: t3.size, mtimeMs: t3.mtimeMs, parsedAt: new Date().toISOString() };
     } else delete scanState[T3_STATE_KEY];
-  }
 
-  if (rebuild) {
     await writeSessionCache(entries);
     await writeDailyStore(
       aggregateSessionsByDate(
