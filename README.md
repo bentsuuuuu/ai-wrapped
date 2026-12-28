@@ -71,7 +71,7 @@ The newer readers (agy, DeepSeek Harness, Grok, ZCode, Cursor) take numbers only
 
 Usage from chat apps and provider APIs (claude.ai, ChatGPT, Anthropic/OpenAI usage APIs, Cursor's dashboard) can be added as totals with `--cloud`; see [agents.md](https://ai-wrapped.com/agents.md). Missing a harness? Open an issue or a PR with a discoverer and parser in `src/bun/discovery/additional.ts` and `src/bun/parsers/additional.ts`.
 
-> **Older sessions may be gone.** Some agents delete old logs; Claude Code keeps 30 days unless you raise `cleanupPeriodDays` in `~/.claude/settings.json` (e.g. `3650`). AI Wrapped keeps what it has already read after the logs are deleted, and fills older Claude Code and Codex history from T3 Code's usage cache when it's there. Otherwise the wrapped notes which agents are affected and from which day their numbers start.
+> **Older sessions may be gone.** Some agents delete old logs. Claude Code keeps 30 days unless you raise `cleanupPeriodDays` in `~/.claude/settings.json` (e.g. `3650`). AI Wrapped keeps the sessions it has already read when a whole log file is deleted. If Hermes, Goose, Kilo, or ZCode removes a session from a database file it keeps, the session drops from the totals when the database is scanned again. AI Wrapped fills older Claude Code and Codex history from T3 Code's usage cache when it's there. Otherwise the wrapped notes which agents are affected and from which day their numbers start.
 
 ## What It Shows
 
