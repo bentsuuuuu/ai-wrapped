@@ -237,3 +237,20 @@ test("a merge whose scan failed is counted by the next scan", async () => {
     for (const dir of [main, laptop]) rmSync(dir, { recursive: true, force: true });
   }
 }, 60_000);
+
+test("older Claude sessions from another machine don't hide this machine's log gap", async () => {
+  const main = machineHome("main", ["m1"]);
+  const laptop = machineHome("laptop", ["l1"], 60);
+  try {
+    const file = join(laptop, "out.json");
+    const full = join(main, "full.json");
+    await cliIn(laptop, "export", "--name", "laptop", "--out", file);
+    await cliIn(main, "merge", file);
+    await cliIn(main, "stats", "--range", "last90", "--no-scan", "--out", full);
+    const payload = await Bun.file(full).json();
+    expect(payload.totalSessions).toBe(2);
+    expect(payload.gaps).toMatchObject([{ source: "claude", retentionDays: 30 }]);
+  } finally {
+    for (const dir of [main, laptop]) rmSync(dir, { recursive: true, force: true });
+  }
+}, 60_000);
