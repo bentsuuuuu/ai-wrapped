@@ -20,7 +20,8 @@ export const scanGlobCandidates = async (
 
   try {
     const glob = new Bun.Glob(pattern);
-    for await (const path of glob.scan({ cwd, absolute: true, onlyFiles: true })) {
+    const dot = pattern.split("/").some((segment) => segment.startsWith("."));
+    for await (const path of glob.scan({ cwd, absolute: true, onlyFiles: true, dot })) {
       const stats = await stat(path).catch(() => null);
       if (!stats || !stats.isFile()) continue;
       if (stats.size < minBytes) continue;
